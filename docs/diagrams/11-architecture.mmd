@@ -1,0 +1,46 @@
+%% Proposed Implementation Model — Resuvo (P04)
+flowchart TD
+    subgraph L1["Layer 1: Presentation Layer (Frontend SPA)"]
+        UI["React + TypeScript + Tailwind SPA"]
+    end
+
+    subgraph L2["Layer 2: API & Transport Layer (FastAPI)"]
+        Routers["/api/v1 Routers (Auth, Users, Resumes, Jobs, Analyses, Admin, Health)"]
+        ErrHandler["Global Error Envelope & CORS Middleware"]
+    end
+
+    subgraph L3["Layer 3: Application / Use-Case Layer"]
+        Services["AuthService, ResumeService, JobService, AnalysisService, AdminService"]
+    end
+
+    subgraph L4["Layer 4: Domain Layer (Pure Business Logic)"]
+        Entities["Domain Entities & Shared Enums"]
+        StateMachine["AnalysisStateMachine"]
+        Scoring["AdaptiveScoringEngine (Strategy Pattern)"]
+    end
+
+    subgraph L5["Layer 5: AI & NLP Layer"]
+        Sanitizer["Prompt-Injection Guard & PII Redactor"]
+        AIAdapter["AIProvider Interface (Gemini / Rule-Based Fallback)"]
+    end
+
+    subgraph L6["Layer 6: Open Data Integration Layer"]
+        OpenData["OpenDataProvider Interface (ESCO API / Offline Taxonomy)"]
+    end
+
+    subgraph L7["Layer 7: Infrastructure & Persistence Layer"]
+        Repos["SQLAlchemy ORM Models & Repositories"]
+        Storage["StorageProvider (Local / Supabase Bucket)"]
+        Security["JWT & PBKDF2 Security Helpers"]
+    end
+
+    L1 -->|"HTTPS JSON + Bearer JWT"| L2
+    L2 --> L3
+    L3 --> L4
+    L3 --> L5
+    L3 --> L6
+    L3 --> L7
+    L4 --> L7
+    L5 -->|"Sanitized & Redacted Payload"| GeminiExt["Google Gemini API"]
+    L6 -->|"REST Query"| ESCOExt["ESCO Open Data API"]
+    L7 -->|"SQL / RLS"| DB[("PostgreSQL / SQLite")]

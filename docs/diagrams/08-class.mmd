@@ -1,0 +1,174 @@
+%% Proposed Implementation Model — Resuvo (P04)
+classDiagram
+    class UserRole {
+        <<enumeration>>
+        CANDIDATE
+        ADMIN
+    }
+
+    class CareerLevel {
+        <<enumeration>>
+        INTERN
+        FRESHER
+        JUNIOR
+        MIDDLE
+        SENIOR
+    }
+
+    class ScanType {
+        <<enumeration>>
+        QUICK_SCAN
+        DEEP_SCAN
+    }
+
+    class AnalysisStatus {
+        <<enumeration>>
+        PENDING
+        PROCESSING
+        COMPLETED
+        FAILED
+    }
+
+    class RecommendationPriority {
+        <<enumeration>>
+        HIGH
+        MEDIUM
+        LOW
+    }
+
+    class User {
+        +String id
+        +String email
+        +String full_name
+        +UserRole role
+        +CareerLevel target_career_level
+        +Boolean is_active
+        +DateTime created_at
+    }
+
+    class Resume {
+        +String id
+        +String user_id
+        +String title
+        +String current_version_id
+        +DateTime created_at
+    }
+
+    class ResumeVersion {
+        +String id
+        +String resume_id
+        +Int version_number
+        +String original_filename
+        +String mime_type
+        +Int file_size_bytes
+        +String storage_path
+        +String raw_text
+    }
+
+    class JobDescription {
+        +String id
+        +String user_id
+        +String title
+        +String company
+        +CareerLevel career_level
+        +String raw_text
+        +JSON parsed_json
+    }
+
+    class ScoringProfile {
+        +String id
+        +String name
+        +ScanType scan_type
+        +CareerLevel career_level
+        +Int version
+        +Boolean is_active
+        +Boolean is_provisional
+    }
+
+    class ScoringWeight {
+        +String id
+        +String profile_id
+        +String criterion_key
+        +String criterion_label
+        +Float weight
+    }
+
+    class AnalysisSession {
+        +String id
+        +String user_id
+        +String resume_id
+        +String resume_version_id
+        +String job_description_id
+        +String scoring_profile_id
+        +ScanType scan_type
+        +CareerLevel career_level
+        +AnalysisStatus status
+        +Int retry_count
+        +String error_message
+    }
+
+    class AnalysisResult {
+        +String id
+        +String session_id
+        +Float overall_score
+        +Float keyword_match_score
+        +Float semantic_similarity_score
+        +Float experience_match_score
+        +JSON criterion_scores_json
+        +JSON matched_skills_json
+        +JSON missing_skills_json
+        +String ai_provider_used
+    }
+
+    class Recommendation {
+        +String id
+        +String analysis_result_id
+        +String issue
+        +String criterion
+        +String evidence
+        +String explanation
+        +String suggested_improvement
+        +RecommendationPriority priority
+        +String source
+    }
+
+    class AnalysisStateMachine {
+        +validate_transition(current, target) bool
+        +transition(session, target) AnalysisSession
+    }
+
+    class ScoringStrategy {
+        <<interface>>
+        +score(resume_text, jd, weights) ScoreBreakdown
+    }
+
+    class AIProvider {
+        <<interface>>
+        +analyze(redacted_cv, jd, gaps) AIInsights
+    }
+
+    class OpenDataProvider {
+        <<interface>>
+        +search_skills(query) List~Skill~
+        +search_occupations(query) List~Occupation~
+    }
+
+    class StorageProvider {
+        <<interface>>
+        +save(key, data) String
+        +load(key) bytes
+        +delete(key) void
+    }
+
+    User "1" --> "*" Resume : owns
+    Resume "1" --> "*" ResumeVersion : contains
+    User "1" --> "*" JobDescription : creates
+    ScoringProfile "1" --> "*" ScoringWeight : configures
+    User "1" --> "*" AnalysisSession : initiates
+    AnalysisSession "1" --> "0..1" AnalysisResult : produces
+    AnalysisResult "1" --> "*" Recommendation : includes
+    AnalysisSession --> AnalysisStateMachine : governed by
+    AnalysisSession --> ScoringStrategy : evaluated with
+    AnalysisSession --> AIProvider : enriched by
+    AnalysisSession --> OpenDataProvider : normalized via
+    ResumeVersion --> StorageProvider : persisted in

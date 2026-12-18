@@ -1,0 +1,55 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: resuvo-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-resuvo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-resuvo}
+      POSTGRES_DB: ${POSTGRES_DB:-resuvo}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-resuvo} -d ${POSTGRES_DB:-resuvo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: resuvo-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-resuvo}:${POSTGRES_PASSWORD:-resuvo}@postgres:5432/${POSTGRES_DB:-resuvo}
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
+      STORAGE_DIR: /app/storage/uploads
+      AI_PROVIDER: ${AI_PROVIDER:-rule_based}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPEN_DATA_PROVIDER: ${OPEN_DATA_PROVIDER:-esco}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-resuvo-dev-secret-key-change-in-production-2026}
+      ALLOWED_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173"]'
+    ports:
+      - "8000:8000"
+    volumes:
+      - backend_storage:/app/storage
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: resuvo-frontend
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  postgres_data:
+  backend_storage:

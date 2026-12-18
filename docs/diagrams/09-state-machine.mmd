@@ -1,0 +1,27 @@
+%% Proposed Implementation Model — Resuvo (P04)
+stateDiagram-v2
+    [*] --> PENDING : Session created (POST /api/v1/analyses)
+
+    PENDING --> PROCESSING : Worker acquires session & starts evaluation
+    PENDING --> FAILED : Pre-execution validation or missing resource error
+
+    PROCESSING --> COMPLETED : Scoring & recommendations persisted
+    PROCESSING --> FAILED : Unhandled parsing, scoring, or persistence error
+
+    COMPLETED --> [*]
+    FAILED --> [*]
+
+    note right of PENDING
+        Initial state when an AnalysisSession
+        is persisted with ScanType and CareerLevel.
+    end note
+
+    note right of PROCESSING
+        Locked during deterministic ATS scoring
+        and optional AI Deep Scan enrichment.
+    end note
+
+    note right of FAILED
+        Terminal failure state; error_message
+        stores sanitized diagnostic reason.
+    end note

@@ -1,0 +1,34 @@
+%% Proposed Implementation Model — Resuvo (P04)
+flowchart TD
+    Start(["Start Candidate Evaluation"]) --> Auth["Authenticate User (JWT)"]
+    Auth --> Upload["Upload Resume (PDF/DOCX) or Select Existing Version"]
+    Upload --> Extract["Extract Text & Sanitize Untrusted Input"]
+    Extract --> CheckExtract{"Extraction Valid?"}
+    CheckExtract -- "No" --> ErrUpload["Return FILE_PARSING_ERROR (400)"]
+    ErrUpload --> EndFail(["End"])
+
+    CheckExtract -- "Yes" --> JobInput["Create or Select Target Job Description"]
+    JobInput --> ResolveSkills["Resolve Skills via ESCO API / Offline Fallback"]
+    ResolveSkills --> SelectParams["Select CareerLevel & ScanType (QUICK_SCAN / DEEP_SCAN)"]
+    SelectParams --> CreateSession["Create AnalysisSession (PENDING)"]
+    CreateSession --> StartProc["Transition State: PENDING to PROCESSING"]
+    StartProc --> LoadWeights["Load Active ScoringProfile & Weights for CareerLevel"]
+    LoadWeights --> ScoreDet["Compute Deterministic ATS Scores (Keywords, Skills, Structure, Experience)"]
+
+    ScoreDet --> ScanBranch{"ScanType == DEEP_SCAN?"}
+    ScanBranch -- "No (QUICK_SCAN)" --> GenRuleRecs["Generate Rule-Based Recommendations"]
+    ScanBranch -- "Yes (DEEP_SCAN)" --> Redact["Redact PII (Email & Phone) & Guard Prompt"]
+    Redact --> CallAI["Invoke Gemini AI Provider (with Timeout)"]
+    CallAI --> CheckAI{"AI Call Succeeded?"}
+    CheckAI -- "Yes" --> MergeAI["Merge Semantic Insights & Recommendations"]
+    CheckAI -- "No" --> FallbackAI["Fallback to RuleBasedAIProvider"]
+
+    GenRuleRecs --> Persist
+    MergeAI --> Persist
+    FallbackAI --> Persist
+
+    Persist["Persist AnalysisResult & Recommendations"] --> Complete["Transition State: PROCESSING to COMPLETED"]
+    Complete --> ViewReport["Candidate Reviews Score, Skill Gaps & Recommendations"]
+    ViewReport --> Iterate{"Upload Improved Version?"}
+    Iterate -- "Yes" --> Upload
+    Iterate -- "No" --> EndOk(["End"])

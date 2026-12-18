@@ -1,0 +1,178 @@
+%% Proposed Implementation Model — Resuvo (P04)
+erDiagram
+    users {
+        string id PK
+        string email UK
+        string password_hash
+        string full_name
+        string role
+        string target_career_level
+        boolean is_active
+        datetime created_at
+        datetime updated_at
+    }
+
+    resumes {
+        string id PK
+        string user_id FK
+        string title
+        string current_version_id
+        datetime created_at
+        datetime updated_at
+    }
+
+    resume_versions {
+        string id PK
+        string resume_id FK
+        int version_number
+        string original_filename
+        string mime_type
+        int file_size_bytes
+        string storage_path
+        string file_hash
+        text raw_text
+        json parsed_json
+        json parse_warnings
+        datetime created_at
+    }
+
+    job_descriptions {
+        string id PK
+        string user_id FK
+        string title
+        string company
+        text raw_text
+        string career_level
+        json parsed_json
+        datetime created_at
+    }
+
+    scoring_profiles {
+        string id PK
+        string name
+        string scan_type
+        string career_level
+        int version
+        boolean is_active
+        boolean is_provisional
+        text description
+        string created_by FK
+        datetime created_at
+    }
+
+    scoring_weights {
+        string id PK
+        string profile_id FK
+        string criterion_key
+        string criterion_label
+        float weight
+        text description
+    }
+
+    analysis_sessions {
+        string id PK
+        string user_id FK
+        string resume_id FK
+        string resume_version_id FK
+        string job_description_id FK
+        string scoring_profile_id FK
+        string scan_type
+        string career_level
+        string status
+        int retry_count
+        text error_message
+        datetime started_at
+        datetime completed_at
+        datetime created_at
+    }
+
+    analysis_results {
+        string id PK
+        string session_id FK
+        float overall_score
+        float keyword_match_score
+        float semantic_similarity_score
+        float experience_match_score
+        json criterion_scores_json
+        json matched_skills_json
+        json missing_skills_json
+        json strengths_json
+        json issues_json
+        text explanation
+        string open_data_source
+        string open_data_version
+        string ai_provider_used
+        datetime created_at
+    }
+
+    recommendations {
+        string id PK
+        string analysis_result_id FK
+        text issue
+        string criterion
+        text evidence
+        text explanation
+        text suggested_improvement
+        string priority
+        string source
+        datetime created_at
+    }
+
+    skills {
+        string id PK
+        string canonical_uri UK
+        string preferred_label
+        json alt_labels_json
+        string skill_type
+        text description
+        string provider_source
+        string dataset_version
+        datetime cached_at
+    }
+
+    occupations {
+        string id PK
+        string canonical_uri UK
+        string preferred_label
+        string isco_group
+        text description
+        string provider_source
+        string dataset_version
+        datetime cached_at
+    }
+
+    occupation_skills {
+        string id PK
+        string occupation_id FK
+        string skill_id FK
+        string relation_type
+    }
+
+    data_sources {
+        string id PK
+        string name UK
+        string provider_type
+        string base_url
+        boolean is_enabled
+        string status
+        string dataset_version
+        text attribution_text
+        json config_json
+        datetime last_checked_at
+        datetime created_at
+    }
+
+    users ||--o{ resumes : "owns"
+    resumes ||--o{ resume_versions : "has versions"
+    users ||--o{ job_descriptions : "creates"
+    users ||--o{ scoring_profiles : "authors"
+    scoring_profiles ||--o{ scoring_weights : "configures"
+    users ||--o{ analysis_sessions : "initiates"
+    resumes ||--o{ analysis_sessions : "referenced by"
+    resume_versions ||--o{ analysis_sessions : "evaluated in"
+    job_descriptions ||--o{ analysis_sessions : "benchmarked against"
+    scoring_profiles ||--o{ analysis_sessions : "scored with"
+    analysis_sessions ||--o| analysis_results : "produces"
+    analysis_results ||--o{ recommendations : "contains"
+    occupations ||--o{ occupation_skills : "maps"
+    skills ||--o{ occupation_skills : "mapped to"

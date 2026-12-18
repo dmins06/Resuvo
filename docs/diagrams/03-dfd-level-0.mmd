@@ -1,0 +1,24 @@
+%% Proposed Implementation Model — Resuvo (P04)
+flowchart LR
+    Candidate["Candidate"]
+    Admin["Administrator"]
+    ESCO["ESCO Open Data Service"]
+    Gemini["Gemini AI Service"]
+    Storage["File Storage Provider"]
+
+    P0(("0.0 Resuvo ATS Evaluation System"))
+
+    Candidate -->|"Credentials, CV File (PDF/DOCX), Target JD, Career Level, Scan Type"| P0
+    P0 -->|"JWT Token, Parsed CV Versions, ATS Score & Recommendations"| Candidate
+
+    Admin -->|"Scoring Profile Updates, Weight Rules, Taxonomy Sync Trigger"| P0
+    P0 -->|"Profile History, Data Source Status, System Metrics"| Admin
+
+    P0 -->|"Skill / Occupation Search Query"| ESCO
+    ESCO -->|"Standardized ESCO Skill URIs & Labels"| P0
+
+    P0 -->|"PII-Redacted Resume & JD Context"| Gemini
+    Gemini -->|"Semantic Gap Analysis & Actionable Edits"| P0
+
+    P0 -->|"Validated CV Binary Stream"| Storage
+    Storage -->|"Storage Key / File Bytes"| P0

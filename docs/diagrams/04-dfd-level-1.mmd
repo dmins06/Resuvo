@@ -1,0 +1,51 @@
+%% Proposed Implementation Model — Resuvo (P04)
+flowchart TD
+    Candidate["Candidate"]
+    Admin["Administrator"]
+    ESCO["ESCO API"]
+    Gemini["Gemini AI API"]
+
+    P1(("1.0 Identity & Auth"))
+    P2(("2.0 Resume Ingestion & Parsing"))
+    P3(("3.0 Job & Taxonomy Resolution"))
+    P4(("4.0 Adaptive ATS Scoring"))
+    P5(("5.0 AI Deep Scan & Advice"))
+    P6(("6.0 Admin & Governance"))
+
+    D1[("D1: users")]
+    D2[("D2: resumes / resume_versions")]
+    D3[("D3: job_descriptions")]
+    D4[("D4: scoring_profiles / scoring_weights")]
+    D5[("D5: analysis_sessions / results / recommendations")]
+    D6[("D6: skills / occupations / occupation_skills / data_sources")]
+
+    Candidate -->|"Login / Register / Profile"| P1
+    P1 <-->|"Read / Write Account"| D1
+
+    Candidate -->|"Upload PDF/DOCX/Text"| P2
+    P2 -->|"Store Version & Extracted Text"| D2
+
+    Candidate -->|"Submit Target JD"| P3
+    P3 <-->|"Query / Cache Taxonomy"| ESCO
+    P3 <-->|"Lookup Normalized Skills"| D6
+    P3 -->|"Save Parsed JD"| D3
+
+    Candidate -->|"Request Quick or Deep Scan"| P4
+    D2 -->|"Resume Version Text"| P4
+    D3 -->|"JD Requirements & Skills"| P4
+    D4 -->|"Active Weights by Career Level"| P4
+    P4 -->|"Session State & Deterministic Score"| D5
+
+    P4 -->|"Trigger Deep Scan (if DEEP_SCAN)"| P5
+    P5 -->|"Redacted Excerpt (No Email/Phone)"| Gemini
+    Gemini -->|"Semantic Suggestions"| P5
+    P5 -->|"Save Recommendations"| D5
+    D5 -->|"Score Report & Recommendations"| Candidate
+
+    Admin -->|"Configure Weights / Sync ESCO"| P6
+    P6 <-->|"Manage Active Profiles"| D4
+    P6 <-->|"Sync & Track Sources"| D6
+    P6 -->|"Sync With ESCO"| ESCO
+    D1 -->|"User Counts"| P6
+    D5 -->|"Session Metrics"| P6
+    P6 -->|"Admin Reports"| Admin

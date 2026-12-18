@@ -1,0 +1,32 @@
+%% Proposed Implementation Model — Resuvo (P04)
+flowchart TD
+    Browser["User Browser (Candidate / Admin)"]
+
+    subgraph Runtime["Application Hosting Environment (Docker Compose / Cloud)"]
+        FrontendC["Frontend Container (Nginx / Vite Static Bundle :5173 or :80)"]
+        BackendC["Backend Container (Uvicorn + FastAPI :8000)"]
+        Volume[("Persistent Upload Volume (./storage/uploads)")]
+    end
+
+    subgraph DataLayer["Managed Data & Auth Services"]
+        DB[("PostgreSQL / Supabase DB (with RLS) or SQLite Dev DB")]
+        SupaStorage["Supabase Object Storage (Optional)"]
+    end
+
+    subgraph ExternalAPIs["External HTTPS Services"]
+        ESCO["ESCO Open Data API (ec.europa.eu/esco/api)"]
+        Gemini["Google Gemini API (generativelanguage.googleapis.com)"]
+    end
+
+    subgraph CICD["CI/CD & Verification Pipeline"]
+        GH["GitHub Actions (Ruff, Pytest, TSC, Vite Build, Diagram & ERD Checks)"]
+    end
+
+    Browser -->|"HTTPS"| FrontendC
+    Browser -->|"REST /api/v1"| BackendC
+    BackendC -->|"SQLAlchemy"| DB
+    BackendC -->|"Read/Write Files"| Volume
+    BackendC -->|"Optional Bucket Upload"| SupaStorage
+    BackendC -->|"HTTPS Skill Lookup"| ESCO
+    BackendC -->|"HTTPS Deep Scan (PII Redacted)"| Gemini
+    GH -.->|"Validates & Builds"| Runtime

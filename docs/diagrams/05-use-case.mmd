@@ -1,0 +1,34 @@
+%% Proposed Implementation Model — Resuvo (P04)
+flowchart LR
+    Candidate["Candidate"]
+    Admin["Administrator"]
+
+    subgraph Resuvo["Resuvo Platform (P04)"]
+        UC01(["UC-01: Register Candidate Account"])
+        UC02(["UC-02: Login & Manage Profile"])
+        UC03(["UC-03: Upload Resume (PDF/DOCX)"])
+        UC04(["UC-04: Manage Resume Versions"])
+        UC05(["UC-05: Create & Parse Job Description"])
+        UC06(["UC-06: Run Quick Scan Analysis"])
+        UC07(["UC-07: Run Deep Scan AI Analysis"])
+        UC08(["UC-08: View Score Breakdown & Gaps"])
+        UC09(["UC-09: Review Prioritized Recommendations"])
+        UC10(["UC-10: Manage Scoring Profiles & Weights"])
+        UC11(["UC-11: Trigger ESCO Taxonomy Sync"])
+        UC12(["UC-12: View Platform Audit & Metrics"])
+    end
+
+    Candidate --> UC01
+    Candidate --> UC02
+    Candidate --> UC03
+    Candidate --> UC04
+    Candidate --> UC05
+    Candidate --> UC06
+    Candidate --> UC07
+    Candidate --> UC08
+    Candidate --> UC09
+
+    Admin --> UC02
+    Admin --> UC10
+    Admin --> UC11
+    Admin --> UC12

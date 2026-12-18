@@ -1,0 +1,29 @@
+%% Proposed Implementation Model — Resuvo (P04)
+flowchart LR
+    Candidate["Candidate (Job Seeker)"]
+    Admin["System Administrator"]
+
+    Resuvo["Resuvo ATS Evaluation & Optimization System"]
+
+    ESCO["ESCO Open Data API (ec.europa.eu)"]
+    Gemini["Google Gemini AI API"]
+    Supabase["Supabase Auth & Object Storage (Optional)"]
+    Database[("PostgreSQL / SQLite Database")]
+
+    Candidate -->|"Register, Login, Upload CV, Submit JD, View Scores & Advice"| Resuvo
+    Resuvo -->|"ATS Score Breakdown, Matched/Missing Skills, Recommendations"| Candidate
+
+    Admin -->|"Manage Scoring Profiles, Weights, ESCO Sync, System Audit"| Resuvo
+    Resuvo -->|"Profile Versions, Taxonomy Status, Platform Metrics"| Admin
+
+    Resuvo -->|"Query Occupations & Skills (HTTPS REST)"| ESCO
+    ESCO -->|"Normalized Skill & Occupation Taxonomy"| Resuvo
+
+    Resuvo -->|"Redacted CV/JD Excerpt for Deep Scan"| Gemini
+    Gemini -->|"Structured Semantic Feedback & Recommendations"| Resuvo
+
+    Resuvo -->|"Verify JWT / Store Resume Files"| Supabase
+    Supabase -->|"Auth Claims / Signed File Handle"| Resuvo
+
+    Resuvo -->|"Persist & Query Entities (SQLAlchemy / RLS)"| Database
+    Database -->|"Relational Records & Scoring Profiles"| Resuvo

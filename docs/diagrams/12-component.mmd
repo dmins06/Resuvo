@@ -1,0 +1,43 @@
+%% Proposed Implementation Model — Resuvo (P04)
+flowchart LR
+    subgraph Frontend["Frontend Components (Vite + React + TS)"]
+        AuthCtx["AuthContext & Route Guards"]
+        ApiClient["Typed Fetch API Client"]
+        CandPages["Candidate Pages (Dashboard, Resumes, Jobs, Analysis, Report)"]
+        AdminPages["Admin Pages (Profiles, Weights, ESCO Sync, Audit)"]
+    end
+
+    subgraph BackendAPI["FastAPI Modular Monolith Modules"]
+        ModAuth["auth module (Router + Service)"]
+        ModUsers["users module (Profile + CareerLevel)"]
+        ModResumes["resumes module (Upload + Parser + Versions)"]
+        ModJobs["jobs module (JD Parser + Skill Tagging)"]
+        ModAnalyses["analyses module (State Machine + Scoring)"]
+        ModAdmin["admin module (Profiles + ESCO Sync + Metrics)"]
+        ModHealth["health module (Liveness + Readiness)"]
+    end
+
+    subgraph Adapters["Swappable Providers (DI)"]
+        AI["AIProvider: GeminiAIProvider | RuleBasedAIProvider"]
+        OD["OpenDataProvider: ESCOProvider | OfflineTaxonomyProvider"]
+        ST["StorageProvider: LocalStorage | SupabaseStorage"]
+        DB["Database: SQLAlchemy Session & Repositories"]
+    end
+
+    CandPages --> ApiClient
+    AdminPages --> ApiClient
+    AuthCtx --> ApiClient
+    ApiClient -->|"REST /api/v1"| BackendAPI
+
+    ModAuth --> DB
+    ModUsers --> DB
+    ModResumes --> ST
+    ModResumes --> DB
+    ModJobs --> OD
+    ModJobs --> DB
+    ModAnalyses --> OD
+    ModAnalyses --> AI
+    ModAnalyses --> DB
+    ModAdmin --> OD
+    ModAdmin --> DB
+    ModHealth --> DB

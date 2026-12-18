@@ -1,0 +1,50 @@
+%% Proposed Implementation Model — Resuvo (P04)
+sequenceDiagram
+    autonumber
+    actor Candidate
+    participant UI as "Frontend SPA"
+    participant API as "FastAPI Analysis Router"
+    participant Svc as "AnalysisService"
+    participant SM as "AnalysisStateMachine"
+    participant ESCO as "OpenDataProvider (ESCO / Offline)"
+    participant Engine as "AdaptiveScoringEngine"
+    participant AI as "AIProvider (Gemini / RuleBased)"
+    participant DB as "SQLAlchemy Repositories"
+
+    Candidate->>UI: Select Resume Version, JD, CareerLevel, ScanType
+    UI->>API: POST /api/v1/analyses (Bearer JWT)
+    API->>Svc: create_and_run_analysis(user_id, payload)
+    Svc->>DB: verify ownership of resume_version & job_description
+    DB-->>Svc: ResumeVersion, JobDescription, Active ScoringProfile
+    Svc->>DB: create AnalysisSession (status=PENDING)
+    Svc->>SM: transition(PENDING -> PROCESSING)
+    SM->>DB: update status=PROCESSING, started_at=now()
+
+    Svc->>ESCO: normalize_skills(jd_keywords, resume_text)
+    alt ESCO API Reachable
+        ESCO-->>Svc: normalized ESCO skills & URIs
+    else ESCO Timeout / Offline
+        ESCO-->>Svc: offline taxonomy fallback skills
+    end
+
+    Svc->>Engine: evaluate(resume_text, jd, weights_for_career_level, skills)
+    Engine-->>Svc: deterministic component scores & matched/missing skills
+
+    alt ScanType == DEEP_SCAN
+        Svc->>Svc: redact_pii(resume_text) & sanitize_untrusted_text()
+        Svc->>AI: generate_deep_insights(redacted_cv, jd, gaps)
+        alt Gemini Succeeds
+            AI-->>Svc: semantic summary & prioritized recommendations
+        else Gemini Unavailable / Timeout
+            AI-->>Svc: rule-based fallback recommendations
+        end
+    else ScanType == QUICK_SCAN
+        Svc->>Svc: build deterministic rule-based recommendations
+    end
+
+    Svc->>DB: save AnalysisResult & Recommendation rows
+    Svc->>SM: transition(PROCESSING -> COMPLETED)
+    SM->>DB: update status=COMPLETED, completed_at=now()
+    Svc-->>API: AnalysisDetailResponse
+    API-->>UI: 201 Created (Score, Breakdown, Recommendations)
+    UI-->>Candidate: Render Score Gauge, Skill Gap Matrix & Action Plan
