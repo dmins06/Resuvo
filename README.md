@@ -591,7 +591,7 @@ The project does not imply endorsement by the European Commission.
 
 **RESUVO** — Build better resumes with transparent, adaptive intelligence.
 
-Academic Information Systems Project · P04 · UTH
+Academic Information Systems Project · Group 11 · UTH
 
 <a href="https://github.com/dmins06">
 <img src="https://img.shields.io/badge/GITHUB-DIMINN-111111?style=for-the-badge&logo=github&logoColor=white" alt="DIMINN GitHub"/>
