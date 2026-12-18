@@ -19,8 +19,8 @@ flowchart LR
     Resuvo -->|"Query Occupations & Skills (HTTPS REST)"| ESCO
     ESCO -->|"Normalized Skill & Occupation Taxonomy"| Resuvo
 
-    Resuvo -->|"Redacted CV/JD Excerpt for Deep Scan"| Gemini
-    Gemini -->|"Structured Semantic Feedback & Recommendations"| Resuvo
+    Resuvo -->|"Redacted CV & Optional JD Excerpt"| Gemini
+    Gemini -->|"Structured Evidence-Based Recommendations"| Resuvo
 
     Resuvo -->|"Verify JWT / Store Resume Files"| Supabase
     Supabase -->|"Auth Claims / Signed File Handle"| Resuvo

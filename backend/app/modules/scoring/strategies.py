@@ -339,10 +339,11 @@ class QuickScanStrategy(ScoringStrategy):
                     f"Shows {proj_items} project line(s) and {exp_items} experience line(s), suitable for {career_level.value}."
                 )
         else:
-            if expected_years > 0:
-                years_ratio = min(1.0, years / expected_years)
-            else:
-                years_ratio = 1.0 if years > 0 else 0.5
+            years_ratio = (
+                min(1.0, years / expected_years)
+                if expected_years > 0
+                else (1.0 if years > 0 else 0.5)
+            )
             years_score = years_ratio * 60.0
             detail_score = min(40.0, (exp_items * 6.0) + (proj_items * 3.0))
             score = _clamp_score(years_score + detail_score)

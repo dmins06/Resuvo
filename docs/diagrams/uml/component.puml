@@ -1,0 +1,93 @@
+@startuml
+!theme plain
+skinparam shadowing false
+skinparam componentStyle uml2
+
+title Resuvo (P04) — Modular Monolith Component Diagram
+
+package "Frontend SPA (React + TypeScript + Vite)" {
+    [Pages & UI Components] as UIPages
+    [Typed API Client (/api/v1)] as APIClient
+    UIPages --> APIClient
+}
+
+package "Backend Modular Monolith (FastAPI)" {
+    package "API v1 Routers (backend/app/api/v1)" {
+        [health.py (/health)] as RHealth
+        [auth.py (/auth)] as RAuth
+        [users.py (/users)] as RUsers
+        [resumes.py (/resumes)] as RResumes
+        [jobs.py (/job-descriptions)] as RJobs
+        [analysis.py (/analysis)] as RAnalysis
+        [admin.py (/admin)] as RAdmin
+    }
+
+    package "Domain & Application Modules (backend/app/modules)" {
+        [auth] as MAuth
+        [users] as MUsers
+        [resumes] as MResumes
+        [jobs] as MJobs
+        [parsing] as MParsing
+        [open_data] as MOpenData
+        [scoring] as MScoring
+        [recommendations] as MRecs
+        [analysis] as MAnalysis
+        [admin] as MAdmin
+    }
+
+    package "Infrastructure (backend/app/infrastructure)" {
+        [database (SQLAlchemy ORM)] as InfraDB
+        [storage (FileStorageProvider)] as InfraStorage
+        [ai (AIProvider)] as InfraAI
+    }
+}
+
+cloud "External Services" {
+    [Google Gemini API] as ExtGemini
+    [ESCO Open Data API] as ExtESCO
+    [Supabase Storage (Optional)] as ExtSupa
+}
+
+database "PostgreSQL / SQLite" as DB
+
+APIClient --> RHealth
+APIClient --> RAuth
+APIClient --> RUsers
+APIClient --> RResumes
+APIClient --> RJobs
+APIClient --> RAnalysis
+APIClient --> RAdmin
+
+RHealth --> InfraDB
+RAuth --> MAuth
+RUsers --> MUsers
+RResumes --> MResumes
+RJobs --> MJobs
+RAnalysis --> MAnalysis
+RAdmin --> MAdmin
+
+MAuth --> InfraDB
+MUsers --> InfraDB
+MUsers --> InfraStorage
+MResumes --> MParsing
+MResumes --> InfraStorage
+MResumes --> InfraDB
+MJobs --> MParsing
+MJobs --> InfraDB
+MAnalysis --> MJobs
+MAnalysis --> MParsing
+MAnalysis --> MOpenData
+MAnalysis --> MScoring
+MAnalysis --> MRecs
+MAnalysis --> InfraDB
+MAdmin --> MScoring
+MAdmin --> InfraDB
+
+MOpenData --> InfraDB
+MOpenData --> ExtESCO
+MRecs --> InfraAI
+InfraAI --> ExtGemini
+InfraStorage --> ExtSupa
+InfraDB --> DB
+
+@enduml

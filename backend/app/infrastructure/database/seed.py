@@ -1,6 +1,7 @@
 
 from sqlalchemy.orm import Session
 
+from app.config.settings import get_settings
 from app.core.enums import CareerLevel, ScanType, UserRole
 from app.core.security import hash_password
 from app.infrastructure.database.models import (
@@ -224,6 +225,10 @@ def _seed_data_sources(db: Session) -> None:
 
 
 def _seed_demo_users(db: Session) -> None:
+    settings = get_settings()
+    if settings.APP_ENV.strip().lower() == "production" or not settings.SEED_DEMO_DATA:
+        return
+
     demo_users = [
         {
             "email": "candidate@resuvo.demo",

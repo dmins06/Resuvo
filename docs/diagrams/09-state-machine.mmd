@@ -1,15 +1,17 @@
 %% Proposed Implementation Model — Resuvo (P04)
 stateDiagram-v2
-    [*] --> PENDING : Session created (POST /api/v1/analyses)
+    [*] --> PENDING : Session created (POST /api/v1/analysis/quick-scan or /deep-scan)
 
-    PENDING --> PROCESSING : Worker acquires session & starts evaluation
+    PENDING --> PROCESSING : AnalysisService transitions & starts evaluation
     PENDING --> FAILED : Pre-execution validation or missing resource error
 
     PROCESSING --> COMPLETED : Scoring & recommendations persisted
     PROCESSING --> FAILED : Unhandled parsing, scoring, or persistence error
 
+    FAILED --> PENDING : reset_for_retry() when retry_count < max_retries
+
     COMPLETED --> [*]
-    FAILED --> [*]
+    FAILED --> [*] : Retry budget exhausted
 
     note right of PENDING
         Initial state when an AnalysisSession
@@ -17,11 +19,11 @@ stateDiagram-v2
     end note
 
     note right of PROCESSING
-        Locked during deterministic ATS scoring
-        and optional AI Deep Scan enrichment.
+        Locked during skill normalization, deterministic
+        ATS scoring, and RecommendationService enrichment.
     end note
 
     note right of FAILED
-        Terminal failure state; error_message
-        stores sanitized diagnostic reason.
+        Sanitized diagnostic reason in error_message;
+        bounded retry allowed via reset_for_retry().
     end note

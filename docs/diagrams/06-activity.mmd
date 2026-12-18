@@ -7,27 +7,31 @@ flowchart TD
     CheckExtract -- "No" --> ErrUpload["Return FILE_PARSING_ERROR (400)"]
     ErrUpload --> EndFail(["End"])
 
-    CheckExtract -- "Yes" --> JobInput["Create or Select Target Job Description"]
-    JobInput --> ResolveSkills["Resolve Skills via ESCO API / Offline Fallback"]
-    ResolveSkills --> SelectParams["Select CareerLevel & ScanType (QUICK_SCAN / DEEP_SCAN)"]
-    SelectParams --> CreateSession["Create AnalysisSession (PENDING)"]
-    CreateSession --> StartProc["Transition State: PENDING to PROCESSING"]
-    StartProc --> LoadWeights["Load Active ScoringProfile & Weights for CareerLevel"]
-    LoadWeights --> ScoreDet["Compute Deterministic ATS Scores (Keywords, Skills, Structure, Experience)"]
+    CheckExtract -- "Yes" --> SelectScan{"Select ScanType & CareerLevel"}
 
-    ScoreDet --> ScanBranch{"ScanType == DEEP_SCAN?"}
-    ScanBranch -- "No (QUICK_SCAN)" --> GenRuleRecs["Generate Rule-Based Recommendations"]
-    ScanBranch -- "Yes (DEEP_SCAN)" --> Redact["Redact PII (Email & Phone) & Guard Prompt"]
-    Redact --> CallAI["Invoke Gemini AI Provider (with Timeout)"]
+    SelectScan -- "QUICK_SCAN (No JD Required)" --> CreateQuick["POST /api/v1/analysis/quick-scan: Create Session (PENDING)"]
+    CreateQuick --> ProcQuick["Transition PENDING to PROCESSING"]
+    ProcQuick --> NormQuick["Normalize CV Skills (ESCO API / Offline Fallback)"]
+    NormQuick --> ScoreQuick["AdaptiveScoringEngine: Score 7 Criteria (QuickScanStrategy)"]
+
+    SelectScan -- "DEEP_SCAN (JD Required)" --> JobInput["Select JD (/api/v1/job-descriptions) or Provide Inline jd_text"]
+    JobInput --> CreateDeep["POST /api/v1/analysis/deep-scan: Create Session (PENDING)"]
+    CreateDeep --> ProcDeep["Transition PENDING to PROCESSING"]
+    ProcDeep --> NormDeep["Normalize CV & JD Skills (ESCO API / Offline Fallback)"]
+    NormDeep --> ScoreDeep["AdaptiveScoringEngine: Score 5 Criteria + TF-IDF (DeepScanStrategy)"]
+
+    ScoreQuick --> RecStart["RecommendationService: Redact PII & Apply Prompt Guard"]
+    ScoreDeep --> RecStart
+
+    RecStart --> CallAI["Invoke AIProvider (Gemini with Timeout)"]
     CallAI --> CheckAI{"AI Call Succeeded?"}
-    CheckAI -- "Yes" --> MergeAI["Merge Semantic Insights & Recommendations"]
-    CheckAI -- "No" --> FallbackAI["Fallback to RuleBasedAIProvider"]
+    CheckAI -- "Yes" --> UseGemini["Use Gemini Structured Recommendations"]
+    CheckAI -- "No" --> FallbackAI["Fallback to RuleBasedRecommendationProvider"]
 
-    GenRuleRecs --> Persist
-    MergeAI --> Persist
+    UseGemini --> Persist
     FallbackAI --> Persist
 
-    Persist["Persist AnalysisResult & Recommendations"] --> Complete["Transition State: PROCESSING to COMPLETED"]
+    Persist["Persist AnalysisResult & Recommendation Rows"] --> Complete["Transition State: PROCESSING to COMPLETED"]
     Complete --> ViewReport["Candidate Reviews Score, Skill Gaps & Recommendations"]
     ViewReport --> Iterate{"Upload Improved Version?"}
     Iterate -- "Yes" --> Upload

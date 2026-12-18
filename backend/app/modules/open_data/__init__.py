@@ -5,6 +5,10 @@ from app.modules.open_data.interface import (
     OccupationMatch,
     OpenDataProvider,
 )
+from app.modules.open_data.registry import (
+    OfflineOpenDataProvider,
+    OpenDataProviderRegistry,
+)
 from app.modules.open_data.services import (
     DataValidationService,
     OccupationMappingService,
@@ -17,7 +21,9 @@ __all__ = [
     "NormalizedSkill",
     "OccupationMappingService",
     "OccupationMatch",
+    "OfflineOpenDataProvider",
     "OpenDataCacheRepository",
     "OpenDataProvider",
+    "OpenDataProviderRegistry",
     "SkillNormalizationService",
 ]

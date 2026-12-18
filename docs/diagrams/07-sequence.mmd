@@ -3,48 +3,58 @@ sequenceDiagram
     autonumber
     actor Candidate
     participant UI as "Frontend SPA"
-    participant API as "FastAPI Analysis Router"
+    participant API as "AnalysisRouter (/api/v1/analysis)"
     participant Svc as "AnalysisService"
     participant SM as "AnalysisStateMachine"
-    participant ESCO as "OpenDataProvider (ESCO / Offline)"
+    participant Norm as "SkillNormalizationService (ESCO / Offline)"
     participant Engine as "AdaptiveScoringEngine"
-    participant AI as "AIProvider (Gemini / RuleBased)"
-    participant DB as "SQLAlchemy Repositories"
+    participant Rec as "RecommendationService (Gemini / RuleBased)"
+    participant DB as "SQLAlchemy Session"
 
-    Candidate->>UI: Select Resume Version, JD, CareerLevel, ScanType
-    UI->>API: POST /api/v1/analyses (Bearer JWT)
-    API->>Svc: create_and_run_analysis(user_id, payload)
-    Svc->>DB: verify ownership of resume_version & job_description
-    DB-->>Svc: ResumeVersion, JobDescription, Active ScoringProfile
+    alt Quick Scan (No JD Required)
+        Candidate->>UI: Select Resume Version & CareerLevel
+        UI->>API: POST /api/v1/analysis/quick-scan (Bearer JWT)
+        API->>Svc: run_quick_scan(db, current_user, payload)
+        Svc->>DB: verify resume/version & load active QUICK_SCAN ScoringProfile
+        DB-->>Svc: ResumeVersion, ScoringProfile (7 weights)
+    else Deep Scan (JD Required)
+        Candidate->>UI: Select Resume Version, JD (or inline jd_text), CareerLevel
+        UI->>API: POST /api/v1/analysis/deep-scan (Bearer JWT)
+        API->>Svc: run_deep_scan(db, current_user, payload)
+        Svc->>DB: verify resume/version, resolve/create JobDescription, load DEEP_SCAN profile
+        DB-->>Svc: ResumeVersion, JobDescription, ScoringProfile (5 weights)
+    end
+
     Svc->>DB: create AnalysisSession (status=PENDING)
-    Svc->>SM: transition(PENDING -> PROCESSING)
-    SM->>DB: update status=PROCESSING, started_at=now()
+    Svc->>SM: transition(session, PROCESSING)
+    SM->>DB: commit status=PROCESSING, started_at=now()
 
-    Svc->>ESCO: normalize_skills(jd_keywords, resume_text)
-    alt ESCO API Reachable
-        ESCO-->>Svc: normalized ESCO skills & URIs
-    else ESCO Timeout / Offline
-        ESCO-->>Svc: offline taxonomy fallback skills
+    Svc->>Norm: normalize_skills(parsed_resume.skills [+ JD skills for Deep Scan])
+    alt ESCO API Reachable & Enabled
+        Norm-->>Svc: canonical ESCO NormalizedSkill list + provenance
+    else ESCO Timeout / Offline / Disabled
+        Norm-->>Svc: offline taxonomy fallback skills + provenance
     end
 
-    Svc->>Engine: evaluate(resume_text, jd, weights_for_career_level, skills)
-    Engine-->>Svc: deterministic component scores & matched/missing skills
-
-    alt ScanType == DEEP_SCAN
-        Svc->>Svc: redact_pii(resume_text) & sanitize_untrusted_text()
-        Svc->>AI: generate_deep_insights(redacted_cv, jd, gaps)
-        alt Gemini Succeeds
-            AI-->>Svc: semantic summary & prioritized recommendations
-        else Gemini Unavailable / Timeout
-            AI-->>Svc: rule-based fallback recommendations
-        end
-    else ScanType == QUICK_SCAN
-        Svc->>Svc: build deterministic rule-based recommendations
+    alt Quick Scan
+        Svc->>Engine: score_quick_scan(parsed_resume, career_level, weights, norm_cv_skills)
+        Engine-->>Svc: ScoringOutput (7 criteria)
+    else Deep Scan
+        Svc->>Engine: score_deep_scan(parsed_resume, parsed_jd, career_level, weights, norm_skills)
+        Engine-->>Svc: ScoringOutput (5 criteria + TF-IDF + skill gaps)
     end
 
-    Svc->>DB: save AnalysisResult & Recommendation rows
-    Svc->>SM: transition(PROCESSING -> COMPLETED)
-    SM->>DB: update status=COMPLETED, completed_at=now()
+    Svc->>Rec: generate(scoring_output, parsed_resume, parsed_jd_or_None, career_level, scan_type)
+    Rec->>Rec: redact_pii(raw_text) & wrap untrusted excerpts with prompt guard
+    alt Gemini Configured & Succeeds
+        Rec-->>Svc: RecommendationItem list, ai_source="gemini"
+    else Gemini Unconfigured / Timeout / Invalid JSON
+        Rec-->>Svc: RuleBasedRecommendationProvider items, ai_source="rule_based"
+    end
+
+    Svc->>DB: add AnalysisResult & Recommendation rows
+    Svc->>SM: transition(session, COMPLETED)
+    SM->>DB: commit status=COMPLETED, completed_at=now()
     Svc-->>API: AnalysisDetailResponse
-    API-->>UI: 201 Created (Score, Breakdown, Recommendations)
+    API-->>UI: 201 Created (Score, Criterion Breakdown, Skill Gaps, Recommendations)
     UI-->>Candidate: Render Score Gauge, Skill Gap Matrix & Action Plan

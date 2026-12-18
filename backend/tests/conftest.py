@@ -13,9 +13,9 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.config.settings import get_settings
-from app.infrastructure.database.seed import seed_defaults
-from app.infrastructure.database.session import configure_engine, init_db
+from app.config.settings import get_settings  # noqa: E402
+from app.infrastructure.database.seed import seed_defaults  # noqa: E402
+from app.infrastructure.database.session import configure_engine, init_db  # noqa: E402
 
 
 def _escape_pdf_literal(text: str) -> str:

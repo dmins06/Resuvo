@@ -8,20 +8,20 @@ flowchart LR
     end
 
     subgraph BackendAPI["FastAPI Modular Monolith Modules"]
-        ModAuth["auth module (Router + Service)"]
-        ModUsers["users module (Profile + CareerLevel)"]
-        ModResumes["resumes module (Upload + Parser + Versions)"]
-        ModJobs["jobs module (JD Parser + Skill Tagging)"]
-        ModAnalyses["analyses module (State Machine + Scoring)"]
-        ModAdmin["admin module (Profiles + ESCO Sync + Metrics)"]
-        ModHealth["health module (Liveness + Readiness)"]
+        ModAuth["auth module (/api/v1/auth)"]
+        ModUsers["users module (/api/v1/users)"]
+        ModResumes["resumes module (/api/v1/resumes)"]
+        ModJobs["jobs module (/api/v1/job-descriptions)"]
+        ModAnalysis["analysis module (/api/v1/analysis)"]
+        ModAdmin["admin module (/api/v1/admin)"]
+        ModHealth["health module (/api/v1/health)"]
     end
 
     subgraph Adapters["Swappable Providers (DI)"]
-        AI["AIProvider: GeminiAIProvider | RuleBasedAIProvider"]
-        OD["OpenDataProvider: ESCOProvider | OfflineTaxonomyProvider"]
-        ST["StorageProvider: LocalStorage | SupabaseStorage"]
-        DB["Database: SQLAlchemy Session & Repositories"]
+        AI["AIProvider: GeminiProvider | RuleBasedRecommendationProvider"]
+        OD["OpenDataProvider: ESCOProvider (with offline fallback)"]
+        ST["FileStorageProvider: LocalFileStorage | SupabaseStorageProvider"]
+        DB["Database: SQLAlchemy Session & ORM Models"]
     end
 
     CandPages --> ApiClient
@@ -33,11 +33,9 @@ flowchart LR
     ModUsers --> DB
     ModResumes --> ST
     ModResumes --> DB
-    ModJobs --> OD
     ModJobs --> DB
-    ModAnalyses --> OD
-    ModAnalyses --> AI
-    ModAnalyses --> DB
-    ModAdmin --> OD
+    ModAnalysis --> OD
+    ModAnalysis --> AI
+    ModAnalysis --> DB
     ModAdmin --> DB
     ModHealth --> DB

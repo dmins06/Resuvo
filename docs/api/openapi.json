@@ -428,7 +428,6 @@
       "Body_add_resume_version_api_v1_resumes__resume_id__versions_post": {
         "properties": {
           "file": {
-            "contentMediaType": "application/octet-stream",
             "format": "binary",
             "title": "File",
             "type": "string"
@@ -443,7 +442,6 @@
       "Body_upload_resume_api_v1_resumes_post": {
         "properties": {
           "file": {
-            "contentMediaType": "application/octet-stream",
             "format": "binary",
             "title": "File",
             "type": "string"
@@ -790,7 +788,6 @@
           "parsed_json": {
             "anyOf": [
               {
-                "additionalProperties": true,
                 "type": "object"
               },
               {
@@ -1105,7 +1102,6 @@
           "parsed_json": {
             "anyOf": [
               {
-                "additionalProperties": true,
                 "type": "object"
               },
               {
@@ -1554,13 +1550,6 @@
       },
       "ValidationError": {
         "properties": {
-          "ctx": {
-            "title": "Context",
-            "type": "object"
-          },
-          "input": {
-            "title": "Input"
-          },
           "loc": {
             "items": {
               "anyOf": [
@@ -2388,7 +2377,6 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "title": "Response Health Check Api V1 Health Get",
                   "type": "object"
                 }

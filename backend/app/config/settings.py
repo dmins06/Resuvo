@@ -51,6 +51,7 @@ class Settings(BaseSettings):
 
     # Database
     DATABASE_URL: str = "sqlite:///./resuvo_local.db"
+    SEED_DEMO_DATA: bool = True
 
     # Authentication
     AUTH_PROVIDER: str = "local"  # "local" | "supabase"
@@ -80,6 +81,8 @@ class Settings(BaseSettings):
     OPEN_DATA_PROVIDER: str = "esco"  # "esco" | "offline"
     ESCO_API_BASE_URL: str = "https://ec.europa.eu/esco/api"
     OPEN_DATA_TIMEOUT_SECONDS: float = 5.0
+    OPEN_DATA_MAX_RETRIES: int = 2
+    OPEN_DATA_CACHE_TTL_SECONDS: int = 86400
 
 
 @lru_cache

@@ -1,0 +1,55 @@
+@startuml
+!theme plain
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Resuvo (P04) — UML Use Case Diagram
+
+actor "Candidate" as Candidate
+actor "Administrator" as Admin
+actor "External AI Provider\n(Google Gemini)" as Gemini <<External System>>
+actor "External Open Data\nProvider (ESCO)" as ESCO <<External System>>
+
+rectangle "Resuvo ATS Evaluation & Optimization Platform" {
+    usecase "UC-01: Register & Authenticate (JWT)" as UC01
+    usecase "UC-02: Manage Profile & Career Level" as UC02
+    usecase "UC-03: Upload & Version Resume\n(PDF / DOCX)" as UC03
+    usecase "UC-04: Create & Manage Job Descriptions\n(/api/v1/job-descriptions)" as UC04
+    usecase "UC-05: Run Quick Scan\n(POST /api/v1/analysis/quick-scan)" as UC05
+    usecase "UC-06: Run Deep Scan\n(POST /api/v1/analysis/deep-scan)" as UC06
+    usecase "UC-07: Normalize Skills via Taxonomy\n(Cache / ESCO / Offline)" as UC07
+    usecase "UC-08: Compute Adaptive ATS Score\n(7 Quick / 5 Deep Criteria)" as UC08
+    usecase "UC-09: Generate Recommendations\n(PII Redacted AI / Rule-Based Fallback)" as UC09
+    usecase "UC-10: View Analysis Report &\nPrioritized Recommendations" as UC10
+    usecase "UC-11: Manage Scoring Profiles &\nVersioned Weights" as UC11
+    usecase "UC-12: Configure Data Sources &\nInspect System Health" as UC12
+    usecase "UC-13: Manage Users & Roles" as UC13
+}
+
+Candidate --> UC01
+Candidate --> UC02
+Candidate --> UC03
+Candidate --> UC04
+Candidate --> UC05
+Candidate --> UC06
+Candidate --> UC10
+
+Admin --> UC01
+Admin --> UC11
+Admin --> UC12
+Admin --> UC13
+
+UC05 ..> UC07 : <<include>>
+UC05 ..> UC08 : <<include>>
+UC05 ..> UC09 : <<include>>
+
+UC06 ..> UC07 : <<include>>
+UC06 ..> UC08 : <<include>>
+UC06 ..> UC09 : <<include>>
+UC06 ..> UC04 : <<extend>>\n(optional inline jd_text)
+
+UC07 --> ESCO : queries canonical\nskills & occupations
+UC09 --> Gemini : sends PII-redacted\nprompt (if enabled)
+
+@enduml

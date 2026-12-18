@@ -132,33 +132,95 @@ classDiagram
         +String source
     }
 
+    class AnalysisService {
+        +run_quick_scan(db, user, payload) AnalysisDetailResponse
+        +run_deep_scan(db, user, payload) AnalysisDetailResponse
+        +list_analyses(db, user, ...) list
+        +get_analysis(db, user, session_id) AnalysisDetailResponse
+        +get_recommendations(db, user, session_id) list
+    }
+
     class AnalysisStateMachine {
-        +validate_transition(current, target) bool
-        +transition(session, target) AnalysisSession
+        +transition(session, target, error_message) AnalysisSession
+        +can_retry(session, max_retries) bool
+        +reset_for_retry(session, max_retries) AnalysisSession
+    }
+
+    class AdaptiveScoringEngine {
+        +validate_weights(weights, expected_keys) dict
+        +score_quick_scan(parsed_resume, career_level, weights, ...) ScoringOutput
+        +score_deep_scan(parsed_resume, parsed_jd, career_level, weights, ...) ScoringOutput
     }
 
     class ScoringStrategy {
         <<interface>>
-        +score(resume_text, jd, weights) ScoreBreakdown
+        +evaluate(parsed_resume, career_level, parsed_jd, ...) dict
+    }
+
+    class QuickScanStrategy {
+        +evaluate(parsed_resume, career_level, ...) dict
+    }
+
+    class DeepScanStrategy {
+        +evaluate(parsed_resume, career_level, parsed_jd, ...) dict
+        +compute_skill_gap(...) tuple
+    }
+
+    class SemanticMatcher {
+        <<interface>>
+        +compute_similarity(text_a, text_b) float
+    }
+
+    class TfidfSemanticMatcher {
+        +compute_similarity(text_a, text_b) float
+    }
+
+    class RecommendationService {
+        +build_context(scoring_output, parsed_resume, parsed_jd, ...) dict
+        +generate(scoring_output, parsed_resume, parsed_jd, ...) tuple
     }
 
     class AIProvider {
         <<interface>>
-        +analyze(redacted_cv, jd, gaps) AIInsights
+        +generate_recommendations(context) tuple
+    }
+
+    class GeminiProvider {
+        +generate_recommendations(context) tuple
+    }
+
+    class RuleBasedRecommendationProvider {
+        +generate_recommendations(context) tuple
     }
 
     class OpenDataProvider {
         <<interface>>
-        +search_skills(query) List~Skill~
-        +search_occupations(query) List~Occupation~
+        +search_skill(query) list
+        +get_skill_details(uri) NormalizedSkill
+        +search_occupation(query) list
     }
 
-    class StorageProvider {
-        <<interface>>
-        +save(key, data) String
-        +load(key) bytes
-        +delete(key) void
+    class ESCOProvider {
+        +search_skill(query) list
+        +get_skill_details(uri) NormalizedSkill
+        +search_occupation(query) list
     }
+
+    class SkillNormalizationService {
+        +normalize_skill(raw_skill) NormalizedSkill
+        +normalize_skills(raw_skills) tuple
+    }
+
+    class FileStorageProvider {
+        <<interface>>
+        +save_file(storage_path, content, content_type) str
+        +read_file(storage_path) bytes
+        +delete_file(storage_path) bool
+        +delete_prefix(prefix) int
+    }
+
+    class LocalFileStorage
+    class SupabaseStorageProvider
 
     User "1" --> "*" Resume : owns
     Resume "1" --> "*" ResumeVersion : contains
@@ -167,8 +229,22 @@ classDiagram
     User "1" --> "*" AnalysisSession : initiates
     AnalysisSession "1" --> "0..1" AnalysisResult : produces
     AnalysisResult "1" --> "*" Recommendation : includes
-    AnalysisSession --> AnalysisStateMachine : governed by
-    AnalysisSession --> ScoringStrategy : evaluated with
-    AnalysisSession --> AIProvider : enriched by
-    AnalysisSession --> OpenDataProvider : normalized via
-    ResumeVersion --> StorageProvider : persisted in
+
+    ScoringStrategy <|.. QuickScanStrategy
+    ScoringStrategy <|.. DeepScanStrategy
+    SemanticMatcher <|.. TfidfSemanticMatcher
+    AIProvider <|.. GeminiProvider
+    AIProvider <|.. RuleBasedRecommendationProvider
+    OpenDataProvider <|.. ESCOProvider
+    FileStorageProvider <|.. LocalFileStorage
+    FileStorageProvider <|.. SupabaseStorageProvider
+
+    AnalysisService --> AnalysisStateMachine : governs
+    AnalysisService --> AdaptiveScoringEngine : scores via
+    AnalysisService --> SkillNormalizationService : normalizes via
+    AnalysisService --> RecommendationService : enriches via
+    AdaptiveScoringEngine --> ScoringStrategy : delegates to
+    DeepScanStrategy --> SemanticMatcher : computes similarity
+    RecommendationService --> AIProvider : delegates to
+    SkillNormalizationService --> OpenDataProvider : queries
+    ResumeVersion --> FileStorageProvider : stored in

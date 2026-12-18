@@ -1,0 +1,183 @@
+%% Auto-generated from SQLAlchemy Base.metadata — DO NOT EDIT MANUALLY
+erDiagram
+    analysis_results {
+        VARCHAR(36) id PK "NOT NULL"
+        VARCHAR(36) session_id FK,UK "NOT NULL"
+        FLOAT overall_score "NOT NULL"
+        FLOAT keyword_match_score "NULL"
+        FLOAT semantic_similarity_score "NULL"
+        FLOAT experience_match_score "NULL"
+        JSON criterion_scores_json "NOT NULL"
+        JSON matched_skills_json "NOT NULL"
+        JSON missing_skills_json "NOT NULL"
+        JSON strengths_json "NOT NULL"
+        JSON issues_json "NOT NULL"
+        TEXT explanation "NULL"
+        VARCHAR(100) open_data_source "NULL"
+        VARCHAR(100) open_data_version "NULL"
+        VARCHAR(100) ai_provider_used "NULL"
+        DATETIME created_at "NOT NULL"
+    }
+
+    analysis_sessions {
+        VARCHAR(36) id PK "NOT NULL"
+        VARCHAR(36) user_id FK "NOT NULL"
+        VARCHAR(36) resume_id FK "NOT NULL"
+        VARCHAR(36) resume_version_id FK "NOT NULL"
+        VARCHAR(36) job_description_id FK "NULL"
+        VARCHAR(36) scoring_profile_id FK "NOT NULL"
+        VARCHAR(50) scan_type "NOT NULL"
+        VARCHAR(50) career_level "NOT NULL"
+        VARCHAR(50) status "NOT NULL"
+        INTEGER retry_count "NOT NULL"
+        TEXT error_message "NULL"
+        DATETIME started_at "NULL"
+        DATETIME completed_at "NULL"
+        DATETIME created_at "NOT NULL"
+    }
+
+    data_sources {
+        VARCHAR(36) id PK "NOT NULL"
+        VARCHAR(100) name UK "NOT NULL"
+        VARCHAR(50) provider_type "NOT NULL"
+        VARCHAR(512) base_url "NOT NULL"
+        BOOLEAN is_enabled "NOT NULL"
+        VARCHAR(50) status "NOT NULL"
+        VARCHAR(100) dataset_version "NULL"
+        TEXT attribution_text "NULL"
+        JSON config_json "NULL"
+        DATETIME last_checked_at "NULL"
+        DATETIME created_at "NOT NULL"
+    }
+
+    job_descriptions {
+        VARCHAR(36) id PK "NOT NULL"
+        VARCHAR(36) user_id FK "NOT NULL"
+        VARCHAR(255) title "NOT NULL"
+        VARCHAR(255) company "NULL"
+        TEXT raw_text "NOT NULL"
+        VARCHAR(50) career_level "NOT NULL"
+        JSON parsed_json "NULL"
+        DATETIME created_at "NOT NULL"
+    }
+
+    occupation_skills {
+        VARCHAR(36) id PK "NOT NULL"
+        VARCHAR(36) occupation_id FK "NOT NULL"
+        VARCHAR(36) skill_id FK "NOT NULL"
+        VARCHAR(50) relation_type "NOT NULL"
+    }
+
+    occupations {
+        VARCHAR(36) id PK "NOT NULL"
+        VARCHAR(512) canonical_uri UK "NOT NULL"
+        VARCHAR(255) preferred_label "NOT NULL"
+        VARCHAR(100) isco_group "NULL"
+        TEXT description "NULL"
+        VARCHAR(100) provider_source "NOT NULL"
+        VARCHAR(100) dataset_version "NULL"
+        DATETIME cached_at "NOT NULL"
+    }
+
+    recommendations {
+        VARCHAR(36) id PK "NOT NULL"
+        VARCHAR(36) analysis_result_id FK "NOT NULL"
+        TEXT issue "NOT NULL"
+        VARCHAR(100) criterion "NOT NULL"
+        TEXT evidence "NULL"
+        TEXT explanation "NOT NULL"
+        TEXT suggested_improvement "NOT NULL"
+        VARCHAR(50) priority "NOT NULL"
+        VARCHAR(100) source "NOT NULL"
+        DATETIME created_at "NOT NULL"
+    }
+
+    resume_versions {
+        VARCHAR(36) id PK "NOT NULL"
+        VARCHAR(36) resume_id FK "NOT NULL"
+        INTEGER version_number "NOT NULL"
+        VARCHAR(255) original_filename "NOT NULL"
+        VARCHAR(128) mime_type "NOT NULL"
+        INTEGER file_size_bytes "NOT NULL"
+        VARCHAR(512) storage_path "NOT NULL"
+        VARCHAR(128) file_hash "NOT NULL"
+        TEXT raw_text "NOT NULL"
+        JSON parsed_json "NULL"
+        JSON parse_warnings "NULL"
+        DATETIME created_at "NOT NULL"
+    }
+
+    resumes {
+        VARCHAR(36) id PK "NOT NULL"
+        VARCHAR(36) user_id FK "NOT NULL"
+        VARCHAR(255) title "NOT NULL"
+        VARCHAR(36) current_version_id "NULL"
+        DATETIME created_at "NOT NULL"
+        DATETIME updated_at "NOT NULL"
+    }
+
+    scoring_profiles {
+        VARCHAR(36) id PK "NOT NULL"
+        VARCHAR(255) name "NOT NULL"
+        VARCHAR(50) scan_type "NOT NULL"
+        VARCHAR(50) career_level "NOT NULL"
+        INTEGER version "NOT NULL"
+        BOOLEAN is_active "NOT NULL"
+        BOOLEAN is_provisional "NOT NULL"
+        TEXT description "NULL"
+        VARCHAR(36) created_by FK "NULL"
+        DATETIME created_at "NOT NULL"
+    }
+
+    scoring_weights {
+        VARCHAR(36) id PK "NOT NULL"
+        VARCHAR(36) profile_id FK "NOT NULL"
+        VARCHAR(100) criterion_key "NOT NULL"
+        VARCHAR(255) criterion_label "NOT NULL"
+        FLOAT weight "NOT NULL"
+        TEXT description "NULL"
+    }
+
+    skills {
+        VARCHAR(36) id PK "NOT NULL"
+        VARCHAR(512) canonical_uri UK "NOT NULL"
+        VARCHAR(255) preferred_label "NOT NULL"
+        JSON alt_labels_json "NULL"
+        VARCHAR(100) skill_type "NULL"
+        TEXT description "NULL"
+        VARCHAR(100) provider_source "NOT NULL"
+        VARCHAR(100) dataset_version "NULL"
+        DATETIME cached_at "NOT NULL"
+    }
+
+    users {
+        VARCHAR(36) id PK "NOT NULL"
+        VARCHAR(255) email UK "NOT NULL"
+        VARCHAR(255) password_hash "NOT NULL"
+        VARCHAR(255) full_name "NOT NULL"
+        VARCHAR(50) role "NOT NULL"
+        VARCHAR(50) target_career_level "NOT NULL"
+        BOOLEAN is_active "NOT NULL"
+        DATETIME created_at "NOT NULL"
+        DATETIME updated_at "NOT NULL"
+    }
+
+%% UK: occupation_skills(occupation_id, skill_id)
+%% UK: resume_versions(resume_id, version_number)
+%% UK: scoring_profiles(scan_type, career_level, version)
+%% UK: scoring_weights(profile_id, criterion_key)
+
+    analysis_results ||--o{ recommendations : "analysis_result_id -> analysis_results.id"
+    analysis_sessions ||--o| analysis_results : "session_id -> analysis_sessions.id"
+    job_descriptions |o--o{ analysis_sessions : "job_description_id -> job_descriptions.id"
+    occupations ||--o{ occupation_skills : "occupation_id -> occupations.id"
+    resume_versions ||--o{ analysis_sessions : "resume_version_id -> resume_versions.id"
+    resumes ||--o{ analysis_sessions : "resume_id -> resumes.id"
+    resumes ||--o{ resume_versions : "resume_id -> resumes.id"
+    scoring_profiles ||--o{ analysis_sessions : "scoring_profile_id -> scoring_profiles.id"
+    scoring_profiles ||--o{ scoring_weights : "profile_id -> scoring_profiles.id"
+    skills ||--o{ occupation_skills : "skill_id -> skills.id"
+    users ||--o{ analysis_sessions : "user_id -> users.id"
+    users ||--o{ job_descriptions : "user_id -> users.id"
+    users ||--o{ resumes : "user_id -> users.id"
+    users |o--o{ scoring_profiles : "created_by -> users.id"

@@ -1,5 +1,8 @@
 from collections.abc import Sequence
+from datetime import UTC, datetime
+from typing import Any
 
+from app.config.settings import Settings
 from app.modules.open_data.cache_repo import OpenDataCacheRepository
 from app.modules.open_data.esco_provider import ESCOProvider
 from app.modules.open_data.interface import (
@@ -13,27 +16,38 @@ from app.modules.open_data.offline_fixture import (
     get_all_offline_occupations,
     search_offline_skills,
 )
+from app.modules.open_data.registry import OpenDataProviderRegistry
 
 
 class DataValidationService:
-    """Validates canonical URIs, labels, and required fields for open-data records."""
+    """Validates canonical URIs, labels, and provenance invariants for open-data records."""
 
     @staticmethod
     def is_valid_uri(uri: str) -> bool:
         cleaned = (uri or "").strip()
         return cleaned.startswith(("http://", "https://", "urn:")) and len(cleaned) > 10
 
+    @staticmethod
+    def _has_valid_provenance(record: NormalizedSkill | OccupationMatch) -> bool:
+        if record.is_fallback and record.canonical_uri is not None:
+            return False
+        return record.canonical_uri is None or record.canonical_uri.startswith(("http://", "https://"))
+
     def validate_skill(self, skill: NormalizedSkill) -> bool:
         if not skill.preferred_label or not skill.preferred_label.strip():
             return False
         if not skill.raw_name or not skill.raw_name.strip():
             return False
-        return self.is_valid_uri(skill.uri)
+        if not self.is_valid_uri(skill.uri):
+            return False
+        return self._has_valid_provenance(skill)
 
     def validate_occupation(self, occupation: OccupationMatch) -> bool:
         if not occupation.preferred_label or not occupation.preferred_label.strip():
             return False
-        return self.is_valid_uri(occupation.uri)
+        if not self.is_valid_uri(occupation.uri):
+            return False
+        return self._has_valid_provenance(occupation)
 
 
 class SkillNormalizationService:
@@ -44,8 +58,15 @@ class SkillNormalizationService:
         provider: OpenDataProvider | None = None,
         cache_repo: OpenDataCacheRepository | None = None,
         validator: DataValidationService | None = None,
+        provider_key: str | None = None,
+        registry: OpenDataProviderRegistry | None = None,
+        settings: Settings | None = None,
     ) -> None:
-        self._provider = provider or ESCOProvider()
+        if provider is not None:
+            self._provider = provider
+        else:
+            resolved_registry = registry or OpenDataProviderRegistry()
+            self._provider = resolved_registry.get_provider(name=provider_key, settings=settings)
         self._cache = cache_repo or OpenDataCacheRepository()
         self._validator = validator or DataValidationService()
 
@@ -75,36 +96,53 @@ class SkillNormalizationService:
     def normalize_skills(
         self,
         raw_skills: Sequence[str],
-    ) -> tuple[list[NormalizedSkill], dict[str, str]]:
+    ) -> tuple[list[NormalizedSkill], dict[str, Any]]:
         normalized: list[NormalizedSkill] = []
         seen_uris: set[str] = set()
-        sources_seen: list[str] = []
 
         for raw in raw_skills:
             skill = self.normalize_skill(raw)
             if skill is None:
                 continue
-            sources_seen.append(skill.source)
             dedup_key = skill.uri or skill.preferred_label.lower()
             if dedup_key in seen_uris:
                 continue
             seen_uris.add(dedup_key)
             normalized.append(skill)
 
-        if any(src == ESCOProvider.LIVE_SOURCE_LABEL for src in sources_seen):
-            overall_source = ESCOProvider.LIVE_SOURCE_LABEL
+        live_items = [
+            s for s in normalized if not s.is_fallback and s.source != OFFLINE_SOURCE_LABEL
+        ]
+        fallback_items = [
+            s for s in normalized if s.is_fallback or s.source == OFFLINE_SOURCE_LABEL
+        ]
+        live_count = len(live_items)
+        fallback_count = len(fallback_items)
+        mixed_sources = live_count > 0 and fallback_count > 0
+
+        if mixed_sources:
+            overall_source = "esco_mixed"
+            version = f"{self._provider.dataset_version}+{OFFLINE_DATASET_VERSION}"
+        elif live_count > 0:
+            if any(s.source == ESCOProvider.LIVE_SOURCE_LABEL for s in live_items):
+                overall_source = ESCOProvider.LIVE_SOURCE_LABEL
+            else:
+                overall_source = live_items[0].source
             version = self._provider.dataset_version
-        elif sources_seen:
+        elif fallback_count > 0:
             overall_source = OFFLINE_SOURCE_LABEL
             version = OFFLINE_DATASET_VERSION
         else:
             overall_source = getattr(self._provider, "last_source", OFFLINE_SOURCE_LABEL)
             version = self._provider.dataset_version
 
-        provenance = {
+        provenance: dict[str, Any] = {
             "source": overall_source,
             "dataset_version": version,
             "provider": self._provider.provider_name,
+            "live_count": live_count,
+            "fallback_count": fallback_count,
+            "mixed_sources": mixed_sources,
         }
         return normalized, provenance
 
@@ -117,8 +155,15 @@ class OccupationMappingService:
         provider: OpenDataProvider | None = None,
         cache_repo: OpenDataCacheRepository | None = None,
         validator: DataValidationService | None = None,
+        provider_key: str | None = None,
+        registry: OpenDataProviderRegistry | None = None,
+        settings: Settings | None = None,
     ) -> None:
-        self._provider = provider or ESCOProvider()
+        if provider is not None:
+            self._provider = provider
+        else:
+            resolved_registry = registry or OpenDataProviderRegistry()
+            self._provider = resolved_registry.get_provider(name=provider_key, settings=settings)
         self._cache = cache_repo or OpenDataCacheRepository()
         self._validator = validator or DataValidationService()
 
@@ -138,6 +183,7 @@ class OccupationMappingService:
         if not skill_set:
             return []
 
+        now = datetime.now(UTC)
         matches: list[OccupationMatch] = []
         for occ in get_all_offline_occupations():
             essential_l = {s.lower(): s for s in occ.essential_skills}
@@ -155,12 +201,18 @@ class OccupationMappingService:
             weighted_score = (0.75 * essential_ratio + 0.25 * optional_ratio) * 100.0
 
             candidate = OccupationMatch(
+                internal_id=occ.uri,
+                canonical_uri=None,
                 uri=occ.uri,
                 preferred_label=occ.preferred_label,
                 description=occ.description,
                 matched_skills=matched_all,
                 match_score=round(min(100.0, weighted_score), 2),
+                language="en",
                 source=OFFLINE_SOURCE_LABEL,
+                dataset_version=OFFLINE_DATASET_VERSION,
+                retrieved_at=now,
+                is_fallback=True,
             )
             if self._validator.validate_occupation(candidate):
                 matches.append(candidate)

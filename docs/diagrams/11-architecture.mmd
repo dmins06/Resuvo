@@ -5,7 +5,7 @@ flowchart TD
     end
 
     subgraph L2["Layer 2: API & Transport Layer (FastAPI)"]
-        Routers["/api/v1 Routers (Auth, Users, Resumes, Jobs, Analyses, Admin, Health)"]
+        Routers["/api/v1 Routers (Auth, Users, Resumes, Job Descriptions, Analysis, Admin, Health)"]
         ErrHandler["Global Error Envelope & CORS Middleware"]
     end
 
@@ -19,9 +19,9 @@ flowchart TD
         Scoring["AdaptiveScoringEngine (Strategy Pattern)"]
     end
 
-    subgraph L5["Layer 5: AI & NLP Layer"]
+    subgraph L5["Layer 5: AI & Recommendation Layer"]
         Sanitizer["Prompt-Injection Guard & PII Redactor"]
-        AIAdapter["AIProvider Interface (Gemini / Rule-Based Fallback)"]
+        AIAdapter["RecommendationService -> AIProvider (GeminiProvider / RuleBasedRecommendationProvider)"]
     end
 
     subgraph L6["Layer 6: Open Data Integration Layer"]

@@ -9,7 +9,7 @@ flowchart TD
     P2(("2.0 Resume Ingestion & Parsing"))
     P3(("3.0 Job & Taxonomy Resolution"))
     P4(("4.0 Adaptive ATS Scoring"))
-    P5(("5.0 AI Deep Scan & Advice"))
+    P5(("5.0 AI Recommendations & Insights"))
     P6(("6.0 Admin & Governance"))
 
     D1[("D1: users")]
@@ -30,16 +30,16 @@ flowchart TD
     P3 <-->|"Lookup Normalized Skills"| D6
     P3 -->|"Save Parsed JD"| D3
 
-    Candidate -->|"Request Quick or Deep Scan"| P4
+    Candidate -->|"Request Quick Scan or Deep Scan"| P4
     D2 -->|"Resume Version Text"| P4
-    D3 -->|"JD Requirements & Skills"| P4
+    D3 -->|"JD Requirements & Skills (Deep Scan)"| P4
     D4 -->|"Active Weights by Career Level"| P4
-    P4 -->|"Session State & Deterministic Score"| D5
+    P4 -->|"Session State & Criterion Scores"| D5
 
-    P4 -->|"Trigger Deep Scan (if DEEP_SCAN)"| P5
+    P4 -->|"Scoring Output & Context (Both Scans)"| P5
     P5 -->|"Redacted Excerpt (No Email/Phone)"| Gemini
-    Gemini -->|"Semantic Suggestions"| P5
-    P5 -->|"Save Recommendations"| D5
+    Gemini -->|"Evidence-Based Recommendations"| P5
+    P5 -->|"Save Recommendations (AI / Fallback)"| D5
     D5 -->|"Score Report & Recommendations"| Candidate
 
     Admin -->|"Configure Weights / Sync ESCO"| P6

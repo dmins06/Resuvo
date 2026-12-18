@@ -91,130 +91,54 @@ Manage user accounts, scoring profiles, weight configurations, data-source setti
 
 Four principal actors exchange information with Resuvo: the candidate, administrator, external AI service and open data provider. Persistence and file storage support the internal processes.
 
-```mermaid
-flowchart LR
-    C["Candidate"] -->|"Credentials, CV, career level, optional JD"| R["Resuvo Information System"]
-    R -->|"Scores, evidence, recommendations, history"| C
-    A["Administrator"] -->|"User and scoring configuration"| R
-    R -->|"Profile versions, source status, metrics"| A
-    R -->|"Skill lookup queries"| E["ESCO Open Data"]
-    E -->|"Skill and occupation metadata"| R
-    R -->|"Minimized analysis context"| G["Gemini AI"]
-    G -->|"Structured recommendations"| R
-```
+![Resuvo System Context Diagram](docs/diagrams/generated/02-context.svg)
 
-### 2. End-to-End Business Process
+### 2. End-to-End Business Process (UML Activity)
 
-Quick Scan and Deep Scan share the same ingestion, scoring, recommendation and persistence pipeline. Only Deep Scan requires a job description.
+Quick Scan and Deep Scan share the same ingestion, skill normalization, scoring, recommendation and persistence pipeline. Only Deep Scan requires a job description (`job_description_id` or inline `jd_text`); both modes support AI-powered recommendations with deterministic rule-based fallback.
 
-```mermaid
-flowchart TD
-    S(["Start"]) --> AUTH["Authenticate and authorize"]
-    AUTH --> CV["Upload or select resume version"]
-    CV --> PARSE["Validate and extract PDF or DOCX text"]
-    PARSE --> VALID{"Valid resume?"}
-    VALID -->|No| ERR["Return validation error"]
-    VALID -->|Yes| MODE{"Choose scan mode"}
-    MODE -->|Quick Scan| Q["CV-only criteria"]
-    MODE -->|Deep Scan| J["Submit and parse job description"]
-    J --> D["CV-JD matching criteria"]
-    Q --> P["Select career level and active scoring profile"]
-    D --> P
-    P --> N["Create session and normalize skills"]
-    N --> E["ESCO lookup, cache or offline taxonomy"]
-    E --> W["Calculate criterion scores and weighted total"]
-    W --> AI{"AI provider available?"}
-    AI -->|Yes| R["Generate structured recommendations"]
-    AI -->|No| F["Rule-based recommendations"]
-    R --> SAVE["Persist result, recommendations and profile version"]
-    F --> SAVE
-    SAVE --> OUT["Display report and analysis history"]
-    OUT --> NEXT{"Revise resume?"}
-    NEXT -->|Yes| CV
-    NEXT -->|No| END(["End"])
-    ERR --> END
-```
+![Resuvo UML Activity Diagram](docs/diagrams/generated/uml-activity.svg)
 
-### 3. Information System Data Flow — Functional Decomposition
+### 3. Evaluation Sequence (UML Sequence)
+
+![Resuvo UML Sequence Diagram](docs/diagrams/generated/uml-sequence.svg)
+
+### 4. Information System Data Flow — Functional Decomposition
 
 | Process | Inputs | Processing | Information output |
 | :--- | :--- | :--- | :--- |
 | 1.0 Identity & access | Credentials, profile | Authentication, role and ownership checks | Identity/session information |
 | 2.0 Resume ingestion | PDF/DOCX, resume ID | Validation, text extraction, structured parsing | Stored resume version |
-| 3.0 Job & skill resolution | CV skills, optional JD | JD parsing, ESCO lookup, normalization and cache | Normalized skills and requirements |
+| 3.0 Job & skill resolution | CV skills, optional JD | JD parsing, ESCO lookup, normalization and TTL cache | Normalized skills with provenance |
 | 4.0 Adaptive evaluation | Parsed resume, optional JD, career level, active profile | Deterministic scoring by scan mode | Criterion scores and total |
-| 5.0 Recommendations & reporting | Scores, evidence, skill gaps | AI or rule-based suggestions, result persistence | Analysis report and history |
-| 6.0 Administration | User settings, weights, source configuration | Authorized management, versioning, health monitoring | Updated profiles and operational information |
+| 5.0 Recommendations & reporting | Scores, evidence, skill gaps | Gemini AI (PII-redacted) or rule-based fallback | Analysis report and history |
+| 6.0 Administration | User settings, weights, source configuration | Authorized management, profile versioning, health monitoring | Updated profiles and operational metrics |
 
-Full academic models:
-
-[BFD](docs/diagrams/01-bfd.mmd) · [Context](docs/diagrams/02-context.mmd) · [DFD Level 0](docs/diagrams/03-dfd-level-0.mmd) · [DFD Level 1](docs/diagrams/04-dfd-level-1.mmd)
+Full models: [BFD](docs/diagrams/01-bfd.mmd) · [Context](docs/diagrams/02-context.mmd) · [DFD Level 0](docs/diagrams/03-dfd-level-0.mmd) · [DFD Level 1](docs/diagrams/04-dfd-level-1.mmd) · [UML Use Case (PlantUML)](docs/diagrams/uml/use-case.puml) · [UML Activity (PlantUML)](docs/diagrams/uml/activity.puml) · [UML Sequence (PlantUML)](docs/diagrams/uml/sequence.puml)
 
 ## System Architecture
 
-Resuvo follows a **Modular Monolith** with seven logical layers. Domain scoring remains separate from HTTP transport, persistence and external service providers.
+Resuvo follows a **Modular Monolith** with seven logical layers. Domain scoring remains isolated from HTTP transport, persistence, and external service providers (enforced by automated AST fitness tests in [test_architecture_fitness.py](backend/tests/test_architecture_fitness.py)).
 
-```mermaid
-flowchart TD
-    subgraph P["1. Presentation"]
-        UI["React · TypeScript · Tailwind CSS"]
-    end
-    subgraph API["2. API and Transport"]
-        REST["FastAPI REST API · Pydantic"]
-    end
-    subgraph APP["3. Application"]
-        SVC["Auth · Resumes · Jobs · Analysis · Admin services"]
-    end
-    subgraph DOMAIN["4. Domain"]
-        STATE["Analysis State Machine"]
-        SCORE["Adaptive Scoring Engine"]
-    end
-    subgraph NLP["5. AI and NLP"]
-        MATCH["TF-IDF and keyword matching"]
-        AIP["AIProvider · rule-based fallback"]
-    end
-    subgraph DATA["6. Open Data Integration"]
-        DP["ESCO adapter · skill normalization · cache"]
-    end
-    subgraph INFRA["7. Infrastructure and Persistence"]
-        ORM["SQLAlchemy"]
-        FS["Local / Supabase Storage"]
-    end
-    UI --> REST --> SVC
-    SVC --> STATE
-    SVC --> SCORE
-    SCORE --> MATCH
-    SVC --> AIP
-    SVC --> DP
-    SVC --> ORM
-    SVC --> FS
-    AIP --> GEM["Gemini API"]
-    DP --> ESCO["ESCO REST API"]
-    DP --> ORM
-    ORM --> DB[("SQLite / PostgreSQL")]
-```
+![Resuvo System Architecture Diagram](docs/diagrams/generated/11-architecture.svg)
 
 | Design pattern | Application |
 | :--- | :--- |
-| Strategy | Quick Scan and Deep Scan scoring strategies |
-| Adapter | AI, semantic matching, file storage and open data provider interfaces |
-| Dependency Injection | FastAPI dependencies and centralized configuration |
-| State Machine | Validated lifecycle of each analysis session |
+| Strategy | Quick Scan (`QuickScanStrategy`) and Deep Scan (`DeepScanStrategy`) scoring strategies |
+| Adapter | `AIProvider`, `OpenDataProvider`, `SemanticMatcher`, and `FileStorageProvider` interfaces |
+| Registry / Factory | `OpenDataProviderRegistry` and `get_ai_provider()` runtime resolution |
+| Dependency Injection | FastAPI dependencies and centralized Pydantic settings |
+| State Machine | Validated `AnalysisStateMachine` lifecycle with bounded retry (`reset_for_retry`) |
 
-### Analysis Lifecycle
+### Module Dependency Graph (Generated from Python AST)
 
-```mermaid
-stateDiagram-v2
-    [*] --> PENDING
-    PENDING --> PROCESSING
-    PENDING --> FAILED
-    PROCESSING --> COMPLETED
-    PROCESSING --> FAILED
-    COMPLETED --> [*]
-    FAILED --> [*]
-```
+![Resuvo Generated Module Dependency Graph](docs/diagrams/generated/module-dependencies.svg)
 
-See the [architecture specification](docs/architecture/system-architecture.md), [component diagram](docs/diagrams/12-component.mmd), [sequence diagram](docs/diagrams/07-sequence.mmd) and [deployment diagram](docs/diagrams/13-deployment.mmd) for the detailed proposed implementation models.
+### Analysis Lifecycle (UML State Machine)
+
+![Resuvo UML State Machine Diagram](docs/diagrams/generated/uml-state-machine.svg)
+
+See [system-architecture.md](docs/architecture/system-architecture.md), [Architecture Decision Records](docs/adr/ADR-001-modular-monolith.md), [UML Component (PlantUML)](docs/diagrams/uml/component.puml), and [UML Deployment (PlantUML)](docs/diagrams/uml/deployment.puml) for detailed architectural models.
 
 ## Adaptive ATS Scoring
 
@@ -261,9 +185,9 @@ Default weights can be reviewed in the [seed implementation](backend/app/infrast
 
 | Principle | Implementation in Resuvo |
 | :--- | :--- |
-| **Model Automation** | 13 version-controlled Mermaid models; validation scripts; OpenAPI export; SQL/ORM/ERD parity checks; requirement-to-test traceability. Model changes still require review where checks cannot establish semantic equivalence. |
-| **Open Data Integration** | ESCO REST integration, skill normalization, caching, source/version metadata and transparent offline fallback. AI and open data services are kept separate. |
-| **Adaptive / Evolutionary Architecture** | Scoring strategies, versioned weights, provider adapters and modular services enable incremental updates without redesigning the entire application. |
+| **Model Automation** | 13 Mermaid system/flow models + 7 PlantUML UML diagrams (`docs/diagrams/uml/*.puml`) + deterministic AST/ORM generators (`scripts/generate_diagrams.py`, `scripts/generate_erd.py`) + 15 verified SVGs (`docs/diagrams/generated/*.svg`) + deep SQL/ORM/ERD parity (13 tables, 123 columns, 14 FKs) + OpenAPI-to-`openapi-typescript` contract drift checks (`scripts/check_model_drift.py`). Hand-authored behavioral diagrams still require human review for semantic completeness. |
+| **Open Data Integration** | `OpenDataProvider` abstraction + `OpenDataProviderRegistry`, live ESCO REST integration (`ESCOProvider` with bounded retries, relevance filter, skill-only query sanitization), TTL-aware DB cache (`OpenDataCacheRepository`), and labeled offline fallback using local namespace `urn:resuvo:skill:*` (`canonical_uri=None`, `is_fallback=True`) so synthetic IDs are never represented as official ESCO concepts. |
+| **Adaptive / Evolutionary Architecture** | Versioned career-level scoring strategies (`QuickScanStrategy`, `DeepScanStrategy`), immutable `ScoringProfile` & `ResumeVersion` versioning, replaceable provider adapters (`AIProvider`, `OpenDataProvider`, `SemanticMatcher`, `FileStorageProvider`), 8 ADRs (`docs/adr/`), AST architecture fitness tests (`test_architecture_fitness.py`), and reproducible local load benchmarks (`scripts/benchmark_analysis.py`). |
 
 ## Technology Stack
 
@@ -331,28 +255,11 @@ PostgreSQL · SQLite (local mode) · Supabase adapters
 
 ## Database Design
 
-13 relational entities cover identity, document management, evaluation, configuration and taxonomy.
+13 relational entities cover identity, document management, evaluation, configuration and taxonomy. The ERD below is **auto-generated directly from SQLAlchemy `Base.metadata`** and verified for 100% column, type, PK, FK, unique-constraint, and nullability parity against [001_initial_schema.sql](database/migrations/001_initial_schema.sql).
 
-```mermaid
-erDiagram
-    users ||--o{ resumes : owns
-    users ||--o{ job_descriptions : creates
-    users ||--o{ analysis_sessions : requests
-    resumes ||--o{ resume_versions : contains
-    resumes ||--o{ analysis_sessions : evaluated_in
-    resume_versions ||--o{ analysis_sessions : analyzed_in
-    job_descriptions o|--o{ analysis_sessions : targets
-    scoring_profiles ||--o{ scoring_weights : defines
-    scoring_profiles ||--o{ analysis_sessions : applied_to
-    analysis_sessions ||--o| analysis_results : produces
-    analysis_results ||--o{ recommendations : contains
-    skills ||--o{ occupation_skills : maps
-    occupations ||--o{ occupation_skills : requires
-```
+![Resuvo Auto-Generated Database ERD](docs/diagrams/generated/erd.svg)
 
-The diagram above focuses on business relationships. Provider provenance is stored alongside taxonomy and analysis records, with provider metadata in `data_sources`.
-
-[Full ERD](docs/diagrams/10-erd.mmd) · [SQL schema](database/migrations/001_initial_schema.sql) · [Supabase RLS policies](database/migrations/002_rls_policies.sql) · [ORM models](backend/app/infrastructure/database/models.py)
+[Generated ERD source](docs/diagrams/generated/erd.mmd) · [Conceptual ERD](docs/diagrams/10-erd.mmd) · [SQL schema](database/migrations/001_initial_schema.sql) · [Supabase RLS policies](database/migrations/002_rls_policies.sql) · [ORM models](backend/app/infrastructure/database/models.py)
 
 ## Repository Structure
 
@@ -374,11 +281,13 @@ Resuvo/
 │   ├── migrations/           # SQL schema and RLS definitions
 │   └── seeds/                # Default scoring configuration
 ├── docs/
-│   ├── architecture/
-│   ├── diagrams/
-│   ├── requirements/
-│   ├── api/
-│   └── testing/
+│   ├── adr/                  # Architecture Decision Records (ADR-001..008)
+│   ├── api/                  # API contract & exported openapi.json
+│   ├── architecture/         # System architecture specification
+│   ├── audit/                # Baseline audit & final verification reports
+│   ├── diagrams/             # Mermaid (.mmd), UML PlantUML (uml/*.puml) & generated SVGs (generated/)
+│   ├── requirements/         # Requirements & end-to-end traceability matrix
+│   └── testing/              # Test plan
 ├── scripts/                  # Model and API automation
 ├── .github/workflows/        # CI pipeline
 ├── .env.example
@@ -448,29 +357,29 @@ The startup script defaults to ports **8004** and **5176**.
 
 ### Environment Configuration
 
-Use the [Settings implementation](backend/app/config/settings.py) as the source of truth. The repository includes [.env.example](.env.example), but some names and enum values in the example differ from the runtime settings.
+Use [backend/app/config/settings.py](backend/app/config/settings.py) and [.env.example](.env.example) as configuration references.
 
-Useful optional root `.env` values:
+Useful optional root `.env` values for deterministic offline evaluation:
 
 ```dotenv
+APP_ENV=development
+SEED_DEMO_DATA=true
 AI_PROVIDER=rule_based
 OPEN_DATA_PROVIDER=offline
 ```
 
-This selects local recommendations and offline taxonomy for a predictable demonstration.
-
-To request live ESCO and Gemini recommendations, set:
+To use live ESCO normalization and Gemini recommendations:
 
 ```dotenv
 OPEN_DATA_PROVIDER=esco
+OPEN_DATA_MAX_RETRIES=2
+OPEN_DATA_CACHE_TTL_SECONDS=86400
 AI_PROVIDER=gemini
 GEMINI_API_KEY=your_api_key
-GEMINI_MODEL=your_supported_model
+GEMINI_MODEL=gemini-2.5-flash
 ```
 
-Keep secrets in backend configuration. Use `JWT_SECRET_KEY` for the signing key and JSON-array syntax for `ALLOWED_ORIGINS` when overriding them.
-
-Never commit real credentials.
+Keep secrets in backend configuration only. Use `JWT_SECRET_KEY` for the signing key and JSON-array syntax for `ALLOWED_ORIGINS` when overriding them. Demo user seeding (`candidate@resuvo.demo`, `admin@resuvo.demo`) is automatically disabled whenever `APP_ENV=production` or `SEED_DEMO_DATA=false`. Never commit real credentials.
 
 ### Container Deployment
 
@@ -491,7 +400,7 @@ Local SQLite mode is the recommended first-run path.
 7. Sign in as a local demo administrator, update a scoring profile and publish a new version.
 8. Run another evaluation and verify the new profile version is used while earlier analyses retain their original reference.
 
-> Important: the current startup code also seeds fixed demo accounts. Use this only in local development. Before public deployment, remove or explicitly gate demo seeding, replace default credentials and signing secrets, and review authentication, storage and database permissions.
+> Security guard: Demo accounts (`candidate@resuvo.demo`, `admin@resuvo.demo`) are seeded only in non-production environments (`APP_ENV != "production"` and `SEED_DEMO_DATA=true`). Before public deployment, set `APP_ENV=production`, replace `JWT_SECRET_KEY` with a strong secret, and validate database/storage permissions.
 
 ## API Reference
 
@@ -514,65 +423,69 @@ All routes below are under `/api/v1`.
 
 [API contract](docs/api/api-contract.md) · [OpenAPI JSON](docs/api/openapi.json) · Swagger UI at `/docs`.
 
-## Testing & Model Automation
+## Testing, Model Automation & CI
 
 From the repository root:
 
 ```bash
-backend/.venv/bin/python -m ruff check backend/app backend/tests
+# 1. Backend lint & automated test suite (offline deterministic CI + optional live ESCO)
+ruff check backend/app backend/tests scripts
+PYTHONPATH=backend pytest -v backend/tests -m "not live_esco"
+PYTHONPATH=backend pytest -v backend/tests -m live_esco
 
-PYTHONPATH=backend backend/.venv/bin/python -m pytest -v backend/tests
+# 2. Model Automation (code-generated diagrams, Kroki SVGs, deep ERD & OpenAPI drift)
+python scripts/generate_diagrams.py          # use --no-render for offline CI
+python scripts/validate_diagrams.py
+python scripts/verify_schema_erd.py
+python scripts/export_openapi.py
+python scripts/check_model_drift.py
 
-backend/.venv/bin/python scripts/validate_diagrams.py
-backend/.venv/bin/python scripts/verify_schema_erd.py
-backend/.venv/bin/python scripts/export_openapi.py
+# 3. Reproducible local scalability benchmark
+python scripts/benchmark_analysis.py
 
+# 4. Frontend API type generation, typecheck & production build
 cd frontend
-npm run lint
+npm run generate:api-types
+npx tsc --noEmit
 npm run build
 ```
 
-```mermaid
-flowchart LR
-    SPEC["Requirements and models"] --> CODE["Source code and migrations"]
-    CODE --> TEST["Automated tests"]
-    CODE --> API["OpenAPI export"]
-    SPEC --> CHECK["Diagram and ERD checks"]
-    CODE --> BUILD["Frontend typecheck and build"]
-    TEST --> CI["GitHub Actions"]
-    API --> CI
-    CHECK --> CI
-    BUILD --> CI
-```
+[GitHub Actions CI](.github/workflows/ci.yml) runs **7 independent validation jobs** (with zero `continue-on-error` bypasses):
+1. `backend-lint` (`ruff check backend/app backend/tests scripts`)
+2. `backend-tests` (`pytest -v backend/tests -m "not live_esco"`)
+3. `diagram-validation` (`generate_diagrams.py --no-render` + `validate_diagrams.py`)
+4. `database-schema-validation` (`generate_erd.py` + `verify_schema_erd.py`)
+5. `api-contract-validation` (`check_model_drift.py` across OpenAPI, ERD, and `generated-api.ts`)
+6. `frontend-typecheck` (`npx tsc --noEmit`)
+7. `frontend-build` (`npm run build`)
 
-The [implementation report](IMPLEMENTATION_STATUS.md) records 58 backend tests passed during development, along with 13 model checks and successful frontend build verification.
-
-The live CI badge and [Actions history](https://github.com/dmins06/Resuvo/actions) reflect subsequent repository checks; the CI run reviewed on 18 December 2026 failed at backend Ruff lint, while the frontend job passed.
+Full verification evidence and measured benchmark numbers are documented in [docs/audit/final-verification-report.md](docs/audit/final-verification-report.md).
 
 ## Documentation
 
 | Model / document | Reference |
 | :--- | :--- |
+| Audit & verification reports | [Baseline Audit](docs/audit/repository-audit.md) · [Final Verification & Compliance](docs/audit/final-verification-report.md) |
+| Architecture Decision Records | [ADR-001](docs/adr/ADR-001-modular-monolith.md) · [ADR-002](docs/adr/ADR-002-adaptive-scoring-strategies.md) · [ADR-003](docs/adr/ADR-003-ai-provider-abstraction.md) · [ADR-004](docs/adr/ADR-004-esco-open-data-integration.md) · [ADR-005](docs/adr/ADR-005-diagram-as-code.md) · [ADR-006](docs/adr/ADR-006-api-contract-synchronization.md) · [ADR-007](docs/adr/ADR-007-configuration-and-scoring-versioning.md) · [ADR-008](docs/adr/ADR-008-scalability-and-deployment-evolution.md) |
 | Requirements, business rules and traceability | [Requirements specification](docs/requirements/requirements-and-traceability.md) |
-| Business function decomposition | [BFD](docs/diagrams/01-bfd.mmd) |
-| System boundary and data flow | [Context](docs/diagrams/02-context.mmd) · [DFD 0](docs/diagrams/03-dfd-level-0.mmd) · [DFD 1](docs/diagrams/04-dfd-level-1.mmd) |
-| Functional and behavioral models | [Use Case](docs/diagrams/05-use-case.mmd) · [Activity](docs/diagrams/06-activity.mmd) · [Sequence](docs/diagrams/07-sequence.mmd) |
-| Structural and lifecycle models | [Class](docs/diagrams/08-class.mmd) · [State Machine](docs/diagrams/09-state-machine.mmd) · [ERD](docs/diagrams/10-erd.mmd) |
-| Architecture and deployment | [Architecture](docs/diagrams/11-architecture.mmd) · [Component](docs/diagrams/12-component.mmd) · [Deployment](docs/diagrams/13-deployment.mmd) |
-| API documentation | [API contract](docs/api/api-contract.md) · [OpenAPI](docs/api/openapi.json) |
+| Business function & data flow (Mermaid) | [BFD](docs/diagrams/01-bfd.mmd) · [Context](docs/diagrams/02-context.mmd) · [DFD 0](docs/diagrams/03-dfd-level-0.mmd) · [DFD 1](docs/diagrams/04-dfd-level-1.mmd) |
+| Standard UML models (PlantUML) | [Use Case](docs/diagrams/uml/use-case.puml) · [Activity](docs/diagrams/uml/activity.puml) · [Sequence](docs/diagrams/uml/sequence.puml) · [Class](docs/diagrams/uml/class.puml) · [State Machine](docs/diagrams/uml/state-machine.puml) · [Component](docs/diagrams/uml/component.puml) · [Deployment](docs/diagrams/uml/deployment.puml) |
+| Auto-generated models & SVGs | [Generated ERD](docs/diagrams/generated/erd.mmd) · [Generated Class UML](docs/diagrams/generated/class-diagram.puml) · [Module Dependencies](docs/diagrams/generated/module-dependencies.mmd) · [SVG Assets](docs/diagrams/generated/) |
+| API documentation & contracts | [API contract](docs/api/api-contract.md) · [OpenAPI JSON](docs/api/openapi.json) · [Generated TS Types](frontend/src/types/generated-api.ts) |
 | Quality assurance | [Test plan](docs/testing/test-plan.md) · [Implementation status](IMPLEMENTATION_STATUS.md) |
 
-## Responsible AI, Privacy & Limitations
+## Responsible AI, Privacy, Limitations & Roadmap
 
-- The application uses deterministic scoring and keeps AI recommendations separate from the final weighted score.
-- File validation, server-side access checks, prompt-injection detection and redaction helpers support safer processing. They are not a substitute for a production security review.
-- Resuvo should never invent qualifications, achievements or experience. Recommendations are advisory.
-- Image-only PDFs are flagged; OCR is not included in the default configuration.
-- The current text similarity engine uses TF-IDF with cosine similarity, not Sentence Transformers embeddings.
-- Gemini requires a working key and supported model; the rule-based fallback remains available.
-- ESCO is an occupational taxonomy, not an exhaustive catalog of every technology. Unavailable or unmatched terms may use labeled offline fixtures.
-- Initial scoring weights are provisional and require further domain evaluation.
-- Local demo credentials and configuration must be hardened before any public deployment.
+- **Deterministic scoring separation**: Scoring weights and criterion calculations remain deterministic; AI recommendations never compute or override numeric ATS scores.
+- **Privacy & untrusted input guards**: Direct contact identifiers (`redact_pii`) are masked before Gemini calls, skill queries sent to ESCO contain short skill tokens only, and prompt-injection patterns in uploaded CVs/JDs are flagged without executing instructions.
+- **Known limitations**:
+  - Image-only scanned PDFs are detected and flagged (`is_scanned_suspect=True`); OCR is not bundled in the default configuration.
+  - Current semantic similarity uses TF-IDF cosine similarity (`TfidfSemanticMatcher`) rather than neural embeddings (`SentenceTransformer` is proposed as a future `SemanticMatcher` adapter).
+  - Live Google Gemini API and Supabase cloud deployments require external credentials not stored in the repository; CI verifies Gemini via HTTP mocks and deterministic `rule_based_fallback`.
+  - ESCO is an occupational taxonomy rather than an exhaustive catalog of developer frameworks; unmapped terms use local fallback fixtures under `urn:resuvo:skill:*` (`canonical_uri=None`, `is_fallback=True`).
+  - Default scoring weights carry `is_provisional=True` and require domain validation or admin tuning.
+  - Analysis execution is currently synchronous inside FastAPI request handlers (see [ADR-008](docs/adr/ADR-008-scalability-and-deployment-evolution.md) for measured local throughput and future async worker evolution).
+- **Future roadmap**: Optional OCR adapter for scanned PDFs, `SentenceTransformer` semantic matcher implementation, asynchronous job queue (`ADR-008`) when concurrent load justifies it, and empirical calibration of provisional weights.
 
 ## Open Data Attribution
 

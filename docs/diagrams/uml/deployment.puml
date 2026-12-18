@@ -1,0 +1,46 @@
+@startuml
+!theme plain
+skinparam shadowing false
+
+title Resuvo (P04) — Deployment Diagram (Docker Compose & External APIs)
+
+node "Client Device" {
+    artifact "Web Browser" as Browser
+}
+
+node "Application Host (Docker Compose / Local Dev)" {
+    node "resuvo-frontend\n(Nginx + Vite Static Bundle :5173 -> :80)" as FrontendContainer {
+        [React + TypeScript SPA] as ReactSPA
+    }
+
+    node "resuvo-backend\n(Uvicorn + FastAPI :8000)" as BackendContainer {
+        [FastAPI Modular Monolith] as FastAPIApp
+        folder "backend_storage volume\n(/app/storage/uploads)" as LocalVol
+        FastAPIApp --> LocalVol : LocalFileStorage
+    }
+
+    node "resuvo-postgres\n(postgres:16-alpine :5432)" as PostgresContainer {
+        database "PostgreSQL 16\n(or SQLite resuvo_local.db in dev)" as PGDB
+        folder "postgres_data volume\n+ ./database/migrations" as PGVol
+        PGDB -- PGVol
+    }
+}
+
+cloud "Optional Managed Storage" {
+    [Supabase Object Storage\n(HTTPS REST)] as SupabaseStorage
+}
+
+cloud "External HTTPS APIs" {
+    [Google Gemini API\ngenerativelanguage.googleapis.com] as GeminiAPI
+    [ESCO Open Data API\nec.europa.eu/esco/api] as ESCOAPI
+}
+
+Browser --> ReactSPA : HTTPS / HTTP :5173
+Browser --> FastAPIApp : REST JSON + Bearer JWT\n(/api/v1 on :8000)
+
+FastAPIApp --> PGDB : SQLAlchemy\n(psycopg / sqlite)
+FastAPIApp ..> SupabaseStorage : SupabaseStorageProvider\n(when STORAGE_PROVIDER=supabase)
+FastAPIApp --> GeminiAPI : HTTPS (PII-Redacted Prompt,\nAI_TIMEOUT_SECONDS=15s)
+FastAPIApp --> ESCOAPI : HTTPS (Skill/Occupation Lookup,\nOPEN_DATA_TIMEOUT_SECONDS=5s)
+
+@enduml

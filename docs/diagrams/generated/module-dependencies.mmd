@@ -1,0 +1,85 @@
+%% Auto-generated from Python AST imports — DO NOT EDIT MANUALLY
+flowchart LR
+    subgraph API["API & App Entrypoint"]
+        app_api_v1["app.api.v1"]
+        app_main["app.main"]
+    end
+    subgraph Modules["Application & Domain Modules"]
+        app_modules_admin["app.modules.admin"]
+        app_modules_analysis["app.modules.analysis"]
+        app_modules_auth["app.modules.auth"]
+        app_modules_jobs["app.modules.jobs"]
+        app_modules_open_data["app.modules.open_data"]
+        app_modules_parsing["app.modules.parsing"]
+        app_modules_recommendations["app.modules.recommendations"]
+        app_modules_resumes["app.modules.resumes"]
+        app_modules_scoring["app.modules.scoring"]
+        app_modules_users["app.modules.users"]
+    end
+    subgraph Infrastructure["Infrastructure Layer"]
+        app_infrastructure_ai["app.infrastructure.ai"]
+        app_infrastructure_database["app.infrastructure.database"]
+        app_infrastructure_storage["app.infrastructure.storage"]
+    end
+    subgraph Shared["Core & Configuration"]
+        app_config["app.config"]
+        app_core["app.core"]
+    end
+
+    app_api_v1 --> app_config
+    app_api_v1 --> app_core
+    app_api_v1 --> app_infrastructure_database
+    app_api_v1 --> app_modules_admin
+    app_api_v1 --> app_modules_analysis
+    app_api_v1 --> app_modules_auth
+    app_api_v1 --> app_modules_jobs
+    app_api_v1 --> app_modules_resumes
+    app_api_v1 --> app_modules_users
+    app_core --> app_config
+    app_infrastructure_ai --> app_config
+    app_infrastructure_ai --> app_core
+    app_infrastructure_database --> app_config
+    app_infrastructure_database --> app_core
+    app_infrastructure_storage --> app_config
+    app_main --> app_api_v1
+    app_main --> app_config
+    app_main --> app_core
+    app_main --> app_infrastructure_database
+    app_modules_admin --> app_config
+    app_modules_admin --> app_core
+    app_modules_admin --> app_infrastructure_database
+    app_modules_admin --> app_modules_auth
+    app_modules_admin --> app_modules_scoring
+    app_modules_analysis --> app_config
+    app_modules_analysis --> app_core
+    app_modules_analysis --> app_infrastructure_database
+    app_modules_analysis --> app_modules_jobs
+    app_modules_analysis --> app_modules_open_data
+    app_modules_analysis --> app_modules_parsing
+    app_modules_analysis --> app_modules_recommendations
+    app_modules_analysis --> app_modules_scoring
+    app_modules_auth --> app_config
+    app_modules_auth --> app_core
+    app_modules_auth --> app_infrastructure_database
+    app_modules_jobs --> app_core
+    app_modules_jobs --> app_infrastructure_database
+    app_modules_jobs --> app_modules_parsing
+    app_modules_open_data --> app_config
+    app_modules_parsing --> app_config
+    app_modules_parsing --> app_core
+    app_modules_parsing --> app_modules_open_data
+    app_modules_recommendations --> app_core
+    app_modules_recommendations --> app_infrastructure_ai
+    app_modules_recommendations --> app_modules_parsing
+    app_modules_recommendations --> app_modules_scoring
+    app_modules_resumes --> app_core
+    app_modules_resumes --> app_infrastructure_database
+    app_modules_resumes --> app_infrastructure_storage
+    app_modules_resumes --> app_modules_parsing
+    app_modules_scoring --> app_core
+    app_modules_scoring --> app_modules_open_data
+    app_modules_scoring --> app_modules_parsing
+    app_modules_users --> app_core
+    app_modules_users --> app_infrastructure_database
+    app_modules_users --> app_infrastructure_storage
+    app_modules_users --> app_modules_auth

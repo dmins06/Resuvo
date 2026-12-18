@@ -1,0 +1,73 @@
+@startuml
+!theme plain
+skinparam shadowing false
+
+title Resuvo (P04) — Candidate Evaluation Activity Diagram
+
+|Candidate|
+start
+:Authenticate via JWT (/api/v1/auth/login);
+:Upload Resume (PDF/DOCX) or Select Existing Version;
+
+|API & AnalysisService|
+:Validate & Extract Resume Text;
+if (Extraction Valid?) then (no)
+  :Return FILE_PARSING_ERROR (400);
+  stop
+else (yes)
+endif
+
+|Candidate|
+:Choose Scan Type & CareerLevel;
+if (Scan Type?) then (Quick Scan\nPOST /api/v1/analysis/quick-scan)
+  |API & AnalysisService|
+  :Load ResumeVersion & Active QUICK_SCAN ScoringProfile;
+  :Create AnalysisSession (PENDING);
+  :Transition PENDING -> PROCESSING;
+
+  |OpenData (ESCO / Offline)|
+  :Normalize CV Skills\n(Cache -> ESCOProvider -> Offline Fallback);
+
+  |AdaptiveScoringEngine|
+  :Execute QuickScanStrategy (7 Criteria)\nwith CareerLevel Weights;
+else (Deep Scan\nPOST /api/v1/analysis/deep-scan)
+  |API & AnalysisService|
+  if (Existing job_description_id?) then (yes)
+    :Load Owned JobDescription;
+  else (inline jd_text)
+    :Parse & Create JobDescription via JobService;
+  endif
+  :Load Active DEEP_SCAN ScoringProfile;
+  :Create AnalysisSession (PENDING);
+  :Transition PENDING -> PROCESSING;
+
+  |OpenData (ESCO / Offline)|
+  :Normalize CV & JD Skills\n(Required + Preferred);
+
+  |AdaptiveScoringEngine|
+  :Execute DeepScanStrategy (5 Criteria\nincl. TF-IDF Semantic Similarity & Skill Gap);
+endif
+
+|RecommendationService|
+:Build Context with redact_pii() &\nPrompt-Injection Guard Tags;
+:Invoke AIProvider (GeminiProvider);
+if (Gemini Configured & Valid JSON?) then (yes)
+  :Use Gemini Recommendations (source="gemini");
+else (no / timeout / error)
+  :Fallback to RuleBasedRecommendationProvider\n(source="rule_based");
+endif
+
+|Database (SQLAlchemy)|
+:Persist AnalysisResult & Recommendation Rows;
+:Transition PROCESSING -> COMPLETED;
+note right
+  On unhandled exception:
+  rollback & transition -> FAILED
+  with sanitized error_message.
+end note
+
+|Candidate|
+:View Overall Score, Criterion Breakdown,\nSkill Gaps & Prioritized Action Plan;
+stop
+
+@enduml

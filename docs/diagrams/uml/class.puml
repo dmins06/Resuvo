@@ -1,0 +1,204 @@
+@startuml
+!theme plain
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+title Resuvo (P04) — Domain & Architecture UML Class Diagram
+
+package "Core Enums" {
+    enum UserRole {
+        CANDIDATE
+        ADMIN
+    }
+    enum CareerLevel {
+        INTERN
+        FRESHER
+        JUNIOR
+        MIDDLE
+        SENIOR
+    }
+    enum ScanType {
+        QUICK_SCAN
+        DEEP_SCAN
+    }
+    enum AnalysisStatus {
+        PENDING
+        PROCESSING
+        COMPLETED
+        FAILED
+    }
+    enum RecommendationPriority {
+        HIGH
+        MEDIUM
+        LOW
+    }
+}
+
+package "Domain Entities (SQLAlchemy ORM)" {
+    class User {
+        +id: str
+        +email: str
+        +full_name: str
+        +role: str
+        +target_career_level: str
+        +is_active: bool
+    }
+    class Resume {
+        +id: str
+        +user_id: str
+        +title: str
+        +current_version_id: str
+    }
+    class ResumeVersion {
+        +id: str
+        +resume_id: str
+        +version_number: int
+        +original_filename: str
+        +storage_path: str
+        +raw_text: str
+        +parsed_json: dict
+    }
+    class JobDescription {
+        +id: str
+        +user_id: str
+        +title: str
+        +company: str
+        +career_level: str
+        +raw_text: str
+    }
+    class ScoringProfile {
+        +id: str
+        +name: str
+        +scan_type: str
+        +career_level: str
+        +version: int
+        +is_active: bool
+    }
+    class ScoringWeight {
+        +id: str
+        +profile_id: str
+        +criterion_key: str
+        +weight: float
+    }
+    class AnalysisSession {
+        +id: str
+        +user_id: str
+        +resume_id: str
+        +resume_version_id: str
+        +job_description_id: str
+        +scoring_profile_id: str
+        +scan_type: str
+        +status: str
+        +retry_count: int
+        +error_message: str
+    }
+    class AnalysisResult {
+        +id: str
+        +session_id: str
+        +overall_score: float
+        +keyword_match_score: float
+        +semantic_similarity_score: float
+        +ai_provider_used: str
+    }
+    class Recommendation {
+        +id: str
+        +analysis_result_id: str
+        +issue: str
+        +criterion: str
+        +priority: str
+        +source: str
+    }
+}
+
+package "Application Services & State Machine" {
+    class AnalysisService {
+        +run_quick_scan(db, user, payload): AnalysisDetailResponse
+        +run_deep_scan(db, user, payload): AnalysisDetailResponse
+        +list_analyses(db, user, ...): list
+        +get_analysis(db, user, session_id): AnalysisDetailResponse
+        +get_recommendations(db, user, session_id): list
+    }
+    class AnalysisStateMachine {
+        +VALID_TRANSITIONS: dict
+        +transition(session, target, error_message): AnalysisSession
+        +can_retry(session, max_retries): bool
+        +reset_for_retry(session, max_retries): AnalysisSession
+    }
+    class AdaptiveScoringEngine {
+        +validate_weights(weights, expected_keys): dict
+        +score_quick_scan(...): ScoringOutput
+        +score_deep_scan(...): ScoringOutput
+    }
+    class RecommendationService {
+        +build_context(...): dict
+        +generate(...): tuple
+    }
+    class SkillNormalizationService {
+        +normalize_skill(raw_skill): NormalizedSkill
+        +normalize_skills(raw_skills): tuple
+    }
+}
+
+package "Swappable Provider Interfaces & Implementations" {
+    interface ScoringStrategy <<ABC>> {
+        +evaluate(parsed_resume, career_level, parsed_jd, ...): dict
+    }
+    class QuickScanStrategy
+    class DeepScanStrategy
+
+    interface SemanticMatcher <<ABC>> {
+        +compute_similarity(text_a, text_b): float
+    }
+    class TfidfSemanticMatcher
+
+    interface AIProvider <<ABC>> {
+        +generate_recommendations(context): tuple
+    }
+    class GeminiProvider
+    class RuleBasedRecommendationProvider
+
+    interface OpenDataProvider <<ABC>> {
+        +search_skill(query): list
+        +get_skill_details(uri): NormalizedSkill
+        +search_occupation(query): list
+    }
+    class ESCOProvider
+
+    interface FileStorageProvider <<ABC>> {
+        +save_file(storage_path, content, content_type): str
+        +read_file(storage_path): bytes
+        +delete_file(storage_path): bool
+        +delete_prefix(prefix): int
+    }
+    class LocalFileStorage
+    class SupabaseStorageProvider
+}
+
+User "1" *-- "*" Resume : owns
+Resume "1" *-- "*" ResumeVersion : versions
+User "1" *-- "*" JobDescription : creates
+ScoringProfile "1" *-- "*" ScoringWeight : configures
+User "1" -- "*" AnalysisSession : initiates
+AnalysisSession "1" *-- "0..1" AnalysisResult : produces
+AnalysisResult "1" *-- "*" Recommendation : contains
+
+ScoringStrategy <|-- QuickScanStrategy
+ScoringStrategy <|-- DeepScanStrategy
+SemanticMatcher <|-- TfidfSemanticMatcher
+AIProvider <|-- GeminiProvider
+AIProvider <|-- RuleBasedRecommendationProvider
+OpenDataProvider <|-- ESCOProvider
+FileStorageProvider <|-- LocalFileStorage
+FileStorageProvider <|-- SupabaseStorageProvider
+
+AnalysisService --> AnalysisStateMachine : enforces transitions
+AnalysisService --> AdaptiveScoringEngine : scores
+AnalysisService --> SkillNormalizationService : normalizes skills
+AnalysisService --> RecommendationService : generates advice
+AdaptiveScoringEngine --> ScoringStrategy : uses
+DeepScanStrategy --> SemanticMatcher : computes similarity
+RecommendationService --> AIProvider : delegates
+SkillNormalizationService --> OpenDataProvider : queries
+ResumeVersion ..> FileStorageProvider : persisted via
+
+@enduml

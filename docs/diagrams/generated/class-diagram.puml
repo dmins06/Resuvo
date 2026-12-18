@@ -1,0 +1,859 @@
+@startuml
+' Auto-generated from backend/app Python AST — DO NOT EDIT MANUALLY
+!theme plain
+left to right direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+
+title Resuvo (P04) — AST-Generated Backend Class Diagram
+
+package "app.config" {
+    class Settings <<schema>> {
+        +APP_NAME: str
+        +APP_VERSION: str
+        +APP_ENV: str
+        +DEBUG: bool
+        +API_V1_PREFIX: str
+        +ALLOWED_ORIGINS: list[str]
+        +DATABASE_URL: str
+        +SEED_DEMO_DATA: bool
+        +AUTH_PROVIDER: str
+        +JWT_SECRET_KEY: str
+        +JWT_ALGORITHM: str
+        +JWT_EXPIRE_MINUTES: int
+        +SUPABASE_URL: str
+        +SUPABASE_ANON_KEY: str
+        .. 15 more fields ..
+        -_coerce_debug(value)
+    }
+}
+
+package "app.core" {
+    enum AnalysisStatus <<enumeration>> {
+    }
+    class AppError <<exception>> {
+        -__init__(code, message, status_code, details)
+    }
+    class AuthenticationError <<exception>> {
+        -__init__(message, details)
+    }
+    class AuthorizationError <<exception>> {
+        -__init__(message, details)
+    }
+    enum CareerLevel <<enumeration>> {
+    }
+    class ConflictError <<exception>> {
+        -__init__(message, details)
+    }
+    class FileParsingError <<exception>> {
+        -__init__(message, details)
+    }
+    class InvalidStateTransitionError <<exception>> {
+        -__init__(message, details)
+    }
+    class NotFoundError <<exception>> {
+        -__init__(message, details)
+    }
+    enum RecommendationPriority <<enumeration>> {
+    }
+    enum ScanType <<enumeration>> {
+    }
+    enum UserRole <<enumeration>> {
+    }
+    class ValidationError <<exception>> {
+        -__init__(message, details)
+    }
+}
+
+package "app.infrastructure.ai" {
+    abstract class AIProvider <<ABC>> {
+        +generate_recommendations(context)
+    }
+    class GeminiProvider {
+        -__init__(settings, client, fallback_provider)
+        -_build_prompt(context)
+        -_parse_gemini_response(payload)
+        +generate_recommendations(context)
+    }
+    class RecommendationItem <<schema>> {
+        +issue: str
+        +criterion: str
+        +evidence: str
+        +explanation: str
+        +suggested_improvement: str
+        +priority: RecommendationPriority
+    }
+    class RuleBasedRecommendationProvider {
+        -_priority_for_score(score)
+        +generate_recommendations(context)
+    }
+}
+
+package "app.infrastructure.database" {
+    class AnalysisResult <<ORM>> {
+        +id: Mapped[str]
+        +session_id: Mapped[str]
+        +overall_score: Mapped[float]
+        +keyword_match_score: Mapped[float | None]
+        +semantic_similarity_score: Mapped[float | None]
+        +experience_match_score: Mapped[float | None]
+        +criterion_scores_json: Mapped[dict[str, Any]]
+        +matched_skills_json: Mapped[list[Any]]
+        +missing_skills_json: Mapped[list[Any]]
+        +strengths_json: Mapped[list[Any]]
+        +issues_json: Mapped[list[Any]]
+        +explanation: Mapped[str | None]
+        +open_data_source: Mapped[str | None]
+        +open_data_version: Mapped[str | None]
+        .. 4 more fields ..
+    }
+    class AnalysisSession <<ORM>> {
+        +id: Mapped[str]
+        +user_id: Mapped[str]
+        +resume_id: Mapped[str]
+        +resume_version_id: Mapped[str]
+        +job_description_id: Mapped[str | None]
+        +scoring_profile_id: Mapped[str]
+        +scan_type: Mapped[str]
+        +career_level: Mapped[str]
+        +status: Mapped[str]
+        +retry_count: Mapped[int]
+        +error_message: Mapped[str | None]
+        +started_at: Mapped[datetime | None]
+        +completed_at: Mapped[datetime | None]
+        +created_at: Mapped[datetime]
+        .. 6 more fields ..
+    }
+    class Base {
+    }
+    class DataSource <<ORM>> {
+        +id: Mapped[str]
+        +name: Mapped[str]
+        +provider_type: Mapped[str]
+        +base_url: Mapped[str]
+        +is_enabled: Mapped[bool]
+        +status: Mapped[str]
+        +dataset_version: Mapped[str | None]
+        +attribution_text: Mapped[str | None]
+        +config_json: Mapped[dict[str, Any] | None]
+        +last_checked_at: Mapped[datetime | None]
+        +created_at: Mapped[datetime]
+    }
+    class JobDescription <<ORM>> {
+        +id: Mapped[str]
+        +user_id: Mapped[str]
+        +title: Mapped[str]
+        +company: Mapped[str | None]
+        +raw_text: Mapped[str]
+        +career_level: Mapped[str]
+        +parsed_json: Mapped[dict[str, Any] | None]
+        +created_at: Mapped[datetime]
+        +user: Mapped['User']
+        +analysis_sessions: Mapped[list['AnalysisSession']]
+    }
+    class Occupation <<ORM>> {
+        +id: Mapped[str]
+        +canonical_uri: Mapped[str]
+        +preferred_label: Mapped[str]
+        +isco_group: Mapped[str | None]
+        +description: Mapped[str | None]
+        +provider_source: Mapped[str]
+        +dataset_version: Mapped[str | None]
+        +cached_at: Mapped[datetime]
+        +skill_links: Mapped[list['OccupationSkill']]
+    }
+    class OccupationSkill <<ORM>> {
+        +id: Mapped[str]
+        +occupation_id: Mapped[str]
+        +skill_id: Mapped[str]
+        +relation_type: Mapped[str]
+        +occupation: Mapped['Occupation']
+        +skill: Mapped['Skill']
+    }
+    class Recommendation <<ORM>> {
+        +id: Mapped[str]
+        +analysis_result_id: Mapped[str]
+        +issue: Mapped[str]
+        +criterion: Mapped[str]
+        +evidence: Mapped[str | None]
+        +explanation: Mapped[str]
+        +suggested_improvement: Mapped[str]
+        +priority: Mapped[str]
+        +source: Mapped[str]
+        +created_at: Mapped[datetime]
+        +analysis_result: Mapped['AnalysisResult']
+    }
+    class Resume <<ORM>> {
+        +id: Mapped[str]
+        +user_id: Mapped[str]
+        +title: Mapped[str]
+        +current_version_id: Mapped[str | None]
+        +created_at: Mapped[datetime]
+        +updated_at: Mapped[datetime]
+        +user: Mapped['User']
+        +versions: Mapped[list['ResumeVersion']]
+        +analysis_sessions: Mapped[list['AnalysisSession']]
+    }
+    class ResumeVersion <<ORM>> {
+        +id: Mapped[str]
+        +resume_id: Mapped[str]
+        +version_number: Mapped[int]
+        +original_filename: Mapped[str]
+        +mime_type: Mapped[str]
+        +file_size_bytes: Mapped[int]
+        +storage_path: Mapped[str]
+        +file_hash: Mapped[str]
+        +raw_text: Mapped[str]
+        +parsed_json: Mapped[dict[str, Any] | None]
+        +parse_warnings: Mapped[list[Any] | None]
+        +created_at: Mapped[datetime]
+        +resume: Mapped['Resume']
+        +analysis_sessions: Mapped[list['AnalysisSession']]
+    }
+    class ScoringProfile <<ORM>> {
+        +id: Mapped[str]
+        +name: Mapped[str]
+        +scan_type: Mapped[str]
+        +career_level: Mapped[str]
+        +version: Mapped[int]
+        +is_active: Mapped[bool]
+        +is_provisional: Mapped[bool]
+        +description: Mapped[str | None]
+        +created_by: Mapped[str | None]
+        +created_at: Mapped[datetime]
+        +creator: Mapped[Optional['User']]
+        +weights: Mapped[list['ScoringWeight']]
+        +analysis_sessions: Mapped[list['AnalysisSession']]
+    }
+    class ScoringWeight <<ORM>> {
+        +id: Mapped[str]
+        +profile_id: Mapped[str]
+        +criterion_key: Mapped[str]
+        +criterion_label: Mapped[str]
+        +weight: Mapped[float]
+        +description: Mapped[str | None]
+        +profile: Mapped['ScoringProfile']
+    }
+    class Skill <<ORM>> {
+        +id: Mapped[str]
+        +canonical_uri: Mapped[str]
+        +preferred_label: Mapped[str]
+        +alt_labels_json: Mapped[list[str] | None]
+        +skill_type: Mapped[str | None]
+        +description: Mapped[str | None]
+        +provider_source: Mapped[str]
+        +dataset_version: Mapped[str | None]
+        +cached_at: Mapped[datetime]
+        +occupation_links: Mapped[list['OccupationSkill']]
+    }
+    class User <<ORM>> {
+        +id: Mapped[str]
+        +email: Mapped[str]
+        +password_hash: Mapped[str]
+        +full_name: Mapped[str]
+        +role: Mapped[str]
+        +target_career_level: Mapped[str]
+        +is_active: Mapped[bool]
+        +created_at: Mapped[datetime]
+        +updated_at: Mapped[datetime]
+        +resumes: Mapped[list['Resume']]
+        +job_descriptions: Mapped[list['JobDescription']]
+        +analysis_sessions: Mapped[list['AnalysisSession']]
+        +created_scoring_profiles: Mapped[list['ScoringProfile']]
+    }
+}
+
+package "app.infrastructure.storage" {
+    abstract class FileStorageProvider <<ABC>> {
+        +save_file(storage_path, content, content_type)
+        +read_file(storage_path)
+        +delete_file(storage_path)
+        +delete_prefix(prefix)
+    }
+    class LocalFileStorage {
+        -__init__(base_dir)
+        -_resolve_safe_path(storage_path)
+        -_cleanup_empty_parents(directory)
+        +save_file(storage_path, content, content_type)
+        +read_file(storage_path)
+        +delete_file(storage_path)
+        +delete_prefix(prefix)
+    }
+    class SupabaseStorageProvider {
+        -__init__(supabase_url, service_role_key, bucket, timeout)
+        -_headers(extra)
+        -_object_url(normalized_path)
+        +save_file(storage_path, content, content_type)
+        +read_file(storage_path)
+        +delete_file(storage_path)
+        -_list_paths_recursive(client, prefix)
+        +delete_prefix(prefix)
+    }
+}
+
+package "app.modules.admin" {
+    class AdminService {
+        +list_users(db)
+        +update_user(db, user_id, payload)
+        +list_scoring_profiles(db)
+        +create_scoring_profile(db, admin_user, payload)
+        +update_scoring_profile(db, admin_user, profile_id, payload)
+        +list_data_sources(db)
+        +update_data_source(db, source_id, payload)
+        +get_system_health(db)
+    }
+    class AdminUserUpdateRequest <<schema>> {
+        +is_active: bool | None
+        +role: UserRole | None
+    }
+    class DataSourceResponse <<schema>> {
+        +id: str
+        +name: str
+        +provider_type: str
+        +base_url: str
+        +is_enabled: bool
+        +status: str
+        +dataset_version: str
+        +attribution_text: str
+        +last_checked_at: datetime | None
+        -_coerce_none_str(value)
+    }
+    class DataSourceUpdateRequest <<schema>> {
+        +is_enabled: bool | None
+        +status: str | None
+        +dataset_version: str | None
+        +base_url: str | None
+    }
+    class ScoringProfileCreateRequest <<schema>> {
+        +name: str
+        +scan_type: ScanType
+        +career_level: CareerLevel
+        +description: str | None
+        +is_provisional: bool
+        +weights: list[ScoringWeightInput]
+        -_strip_name(value)
+    }
+    class ScoringProfileResponse <<schema>> {
+        +id: str
+        +name: str
+        +scan_type: ScanType
+        +career_level: CareerLevel
+        +version: int
+        +is_active: bool
+        +is_provisional: bool
+        +description: str | None
+        +created_at: datetime
+        +weights: list[ScoringWeightResponse]
+    }
+    class ScoringProfileUpdateRequest <<schema>> {
+        +name: str | None
+        +description: str | None
+        +is_provisional: bool | None
+        +weights: list[ScoringWeightInput]
+        -_strip_optional_name(value)
+    }
+    class ScoringWeightInput <<schema>> {
+        +id: str | None
+        +criterion_key: str
+        +criterion_label: str
+        +weight: float
+        +description: str | None
+        -_strip_required(value)
+    }
+    class ScoringWeightResponse <<schema>> {
+        +id: str
+        +criterion_key: str
+        +criterion_label: str
+        +weight: float
+        +description: str | None
+    }
+    class SystemHealthResponse <<schema>> {
+        +status: str
+        +app: str
+        +version: str
+        +database: str
+        +ai_provider: str
+        +open_data_provider: str
+        +total_users: int
+        +total_resumes: int
+        +total_analyses: int
+        +active_scoring_profiles: int
+    }
+}
+
+package "app.modules.analysis" {
+    class AnalysisDetailResponse {
+        +experience_match_score: float | None
+        +criterion_scores: list[CriterionScoreItem]
+        +matched_skills: list[str]
+        +missing_skills: list[str]
+        +strengths: list[str]
+        +issues: list[str]
+        +explanation: str | None
+        +open_data_source: str | None
+        +open_data_version: str | None
+        +ai_provider_used: str | None
+        +error_message: str | None
+        +recommendations: list[RecommendationResponse]
+    }
+    class AnalysisService {
+        -_resolve_resume_and_version(db, user, resume_id, resume_version_id)
+        -_get_active_profile(db, scan_type, career_level)
+        -_load_session_for_response(db, session_id)
+        -_persist_result_and_complete(db, session, profile, scoring_output, ...)
+        +run_quick_scan(db, user, payload)
+        +run_deep_scan(db, user, payload)
+        +list_analyses(db, user, scan_type, career_level, ...)
+        +get_analysis(db, user, session_id)
+        +get_recommendations(db, user, session_id)
+    }
+    class AnalysisStateMachine {
+        +VALID_TRANSITIONS: ClassVar[dict[AnalysisStatus, fro...
+        +transition(session, target, error_message)
+        +can_retry(session, max_retries)
+        +reset_for_retry(session, max_retries)
+    }
+    class AnalysisSummaryResponse <<schema>> {
+        +id: str
+        +scan_type: ScanType
+        +career_level: CareerLevel
+        +status: AnalysisStatus
+        +resume_id: str
+        +resume_title: str | None
+        +resume_version_id: str
+        +job_description_id: str | None
+        +scoring_profile_id: str
+        +scoring_profile_version: int | None
+        +overall_score: float | None
+        +keyword_match_score: float | None
+        +semantic_similarity_score: float | None
+        +created_at: datetime
+        .. 1 more fields ..
+    }
+    class CriterionScoreItem <<schema>> {
+        +key: str
+        +label: str
+        +score: float
+        +weight: float
+        +weighted_contribution: float
+        +evidence: str
+    }
+    class DeepScanRequest <<schema>> {
+        +resume_id: str
+        +resume_version_id: str | None
+        +job_description_id: str | None
+        +jd_text: str | None
+        +jd_title: str | None
+        +jd_company: str | None
+        +career_level: CareerLevel | None
+        -_validate_jd_source()
+    }
+    class QuickScanRequest <<schema>> {
+        +resume_id: str
+        +resume_version_id: str | None
+        +career_level: CareerLevel | None
+    }
+    class RecommendationResponse <<schema>> {
+        +id: str
+        +issue: str
+        +criterion: str
+        +evidence: str
+        +explanation: str
+        +suggested_improvement: str
+        +priority: RecommendationPriority
+        +source: str
+    }
+}
+
+package "app.modules.auth" {
+    class AuthResponse <<schema>> {
+        +access_token: str
+        +token_type: str
+        +expires_in: int
+        +user: UserResponse
+    }
+    class AuthService {
+        -_build_auth_response(user)
+        +register(db, payload)
+        +login(db, payload)
+        +logout()
+    }
+    class LoginRequest <<schema>> {
+        +email: EmailStr
+        +password: str
+    }
+    class MessageResponse <<schema>> {
+        +message: str
+    }
+    class RegisterRequest <<schema>> {
+        +email: EmailStr
+        +password: str
+        +full_name: str
+        +target_career_level: CareerLevel
+        -_validate_full_name(value)
+        -_validate_password(value)
+    }
+    class UserResponse <<schema>> {
+        +id: str
+        +email: EmailStr
+        +full_name: str
+        +role: UserRole
+        +target_career_level: CareerLevel
+        +is_active: bool
+        +created_at: datetime
+        +updated_at: datetime
+    }
+}
+
+package "app.modules.jobs" {
+    class JobCreateRequest <<schema>> {
+        +title: str
+        +company: str | None
+        +raw_text: str
+        +career_level: CareerLevel
+        -_validate_non_blank(value)
+        -_clean_company(value)
+    }
+    class JobDescriptionResponse <<schema>> {
+        +id: str
+        +user_id: str
+        +title: str
+        +company: str | None
+        +raw_text: str
+        +career_level: CareerLevel
+        +parsed_json: dict[str, Any] | None
+        +created_at: datetime
+    }
+    class JobService {
+        -_get_owned_job(db, user, job_id)
+        +create_job(db, user, payload)
+        +list_jobs(db, user)
+        +get_job(db, user, job_id)
+        +delete_job(db, user, job_id)
+    }
+}
+
+package "app.modules.open_data" {
+    class DataValidationService {
+        +is_valid_uri(uri)
+        -_has_valid_provenance(record)
+        +validate_skill(skill)
+        +validate_occupation(occupation)
+    }
+    class ESCOProvider {
+        -__init__(settings, client, retry_backoff_seconds, sleep_fn)
+        +provider_name()
+        +dataset_version()
+        +provider_source()
+        -_is_offline_mode()
+        -_sanitize_query_token(query)
+        -_extract_external_id(uri)
+        -_perform_request(client, url, params, timeout)
+        -_get_json(url, params)
+        -_extract_skill_type(item)
+        .. 6 more methods ..
+    }
+    class NormalizedSkill <<schema>> {
+        +internal_id: str
+        +external_id: str | None
+        +canonical_uri: str | None
+        +uri: str
+        +raw_name: str
+        +preferred_label: str
+        +aliases: list[str]
+        +language: str
+        +skill_type: str
+        +source: str
+        +dataset_version: str
+        +retrieved_at: datetime
+        +confidence: float
+        +is_fallback: bool
+        -_ensure_identifiers_and_utc()
+    }
+    class OccupationMappingService {
+        -__init__(provider, cache_repo, validator, provider_key, ...)
+        +map_skills_to_occupations(skills, top_k)
+    }
+    class OccupationMatch <<schema>> {
+        +internal_id: str
+        +canonical_uri: str | None
+        +uri: str
+        +preferred_label: str
+        +description: str
+        +matched_skills: list[str]
+        +match_score: float
+        +language: str
+        +source: str
+        +dataset_version: str
+        +retrieved_at: datetime
+        +is_fallback: bool
+        -_ensure_identifiers_and_utc()
+    }
+    class OfflineOccupationRecord {
+        +uri: str
+        +preferred_label: str
+        +description: str
+        +essential_skills: tuple[str, ...]
+        +optional_skills: tuple[str, ...]
+    }
+    class OfflineOpenDataProvider {
+        -__init__()
+        +provider_name()
+        +dataset_version()
+        +provider_source()
+        +search_skill(query)
+        +get_skill_details(uri)
+        +search_occupation(query)
+    }
+    class OfflineSkillRecord {
+        +uri: str
+        +preferred_label: str
+        +skill_type: str
+        +aliases: tuple[str, ...]
+    }
+    class OpenDataCacheRepository {
+        -__init__(db, ttl_seconds)
+        +ttl_seconds()
+        -_is_expired(timestamp)
+        -_get_table(table_name)
+        -_pick_column(table, candidates)
+        -_hydrate_skill(row, raw_name, uri_col, label_col, ...)
+        +get_skill(query_or_alias)
+        +get_skill_by_uri(uri)
+        -_maybe_populate_pk(table, values)
+        +save_skill(query_or_alias, skill)
+        .. 3 more methods ..
+    }
+    abstract class OpenDataProvider <<ABC>> {
+        +provider_name()
+        +dataset_version()
+        +search_skill(query)
+        +get_skill_details(uri)
+        +search_occupation(query)
+    }
+    class OpenDataProviderRegistry {
+        -__init__(register_defaults)
+        +register(key, provider_or_factory)
+        +unregister(key)
+        +has_provider(key)
+        +list_providers()
+        +get_provider(name, settings)
+    }
+    class SkillNormalizationService {
+        -__init__(provider, cache_repo, validator, provider_key, ...)
+        +normalize_skill(raw_skill)
+        +normalize_skills(raw_skills)
+    }
+}
+
+package "app.modules.parsing" {
+    class ContactInfo <<schema>> {
+        +email: str | None
+        +phone: str | None
+        +linkedin_url: str | None
+        +github_url: str | None
+        +portfolio_url: str | None
+        +location: str | None
+        +has_email()
+        +has_phone()
+        +has_links()
+    }
+    class JobDescriptionParser {
+        +parse(raw_text, title)
+        -_extract_keywords(text, extracted_skills, max_keywords)
+    }
+    class ParsedJobDescription <<schema>> {
+        +title: str
+        +required_skills: list[str]
+        +preferred_skills: list[str]
+        +all_skills: list[str]
+        +experience_years_required: float | None
+        +education_requirements: list[str]
+        +responsibilities: list[str]
+        +keywords: list[str]
+        +prompt_injection_flags: list[str]
+        +raw_text: str
+    }
+    class ParsedResume <<schema>> {
+        +contact: ContactInfo
+        +summary: str
+        +education: list[str]
+        +experience: list[str]
+        +skills: list[str]
+        +projects: list[str]
+        +certifications: list[str]
+        +achievements: list[str]
+        +sections_detected: list[str]
+        +word_count: int
+        +bullet_count: int
+        +line_count: int
+        +estimated_years_experience: float
+        +parse_warnings: list[str]
+        .. 3 more fields ..
+    }
+    class ResumeParserService {
+        -__init__(settings)
+        +validate_upload(content, filename, content_type)
+        -_extract_pdf_text(content)
+        -_extract_docx_text(content)
+        +parse_bytes(content, filename, content_type)
+        +parse_file(file_path, content_type)
+        +parse(content, filename, content_type)
+        +parse_text(raw_text, is_scanned_suspect, initial_warnings)
+    }
+}
+
+package "app.modules.recommendations" {
+    class RecommendationService {
+        -__init__(ai_provider, fallback_provider)
+        +build_context(scoring_output, parsed_resume, parsed_jd, career_level, ...)
+        +generate_from_context(context)
+        +generate(scoring_output, parsed_resume, parsed_jd, career_level, ...)
+    }
+}
+
+package "app.modules.resumes" {
+    class ResumeResponse <<schema>> {
+        +id: str
+        +user_id: str
+        +title: str
+        +current_version_id: str | None
+        +latest_version_number: int | None
+        +original_filename: str | None
+        +created_at: datetime
+        +updated_at: datetime
+        +versions: list[ResumeVersionResponse] | None
+    }
+    class ResumeService {
+        -_get_owned_resume(db, user, resume_id, load_versions)
+        +upload_resume(db, user, file_bytes, filename, ...)
+        +add_version(db, user, resume_id, file_bytes, ...)
+        +list_resumes(db, user)
+        +get_resume(db, user, resume_id)
+        +list_versions(db, user, resume_id)
+        +get_version(db, user, resume_id, version_id)
+        +delete_resume(db, user, resume_id, storage)
+    }
+    class ResumeVersionResponse <<schema>> {
+        +id: str
+        +resume_id: str
+        +version_number: int
+        +original_filename: str
+        +mime_type: str
+        +file_size_bytes: int
+        +file_hash: str
+        +parse_warnings: list[str]
+        +parsed_json: dict[str, Any] | None
+        +created_at: datetime
+        -_coerce_warnings(value)
+    }
+}
+
+package "app.modules.scoring" {
+    class AdaptiveScoringEngine {
+        -__init__(semantic_matcher)
+        +validate_weights(weights, expected_keys)
+        +compute_weighted_output(evaluations, weights, profile_id, profile_version, ...)
+        +score_quick_scan(parsed_resume, career_level, weights, normalized_cv_skills, ...)
+        +score_deep_scan(parsed_resume, parsed_jd, career_level, weights, ...)
+        +score(scan_type, parsed_resume, career_level, parsed_jd, ...)
+    }
+    class CriterionEvaluation <<schema>> {
+        +name: str
+        +score: float
+        +evidence: str
+        +issues: list[str]
+        +strengths: list[str]
+    }
+    class DeepScanStrategy {
+        -__init__(semantic_matcher)
+        +compute_skill_gap(parsed_resume, parsed_jd, normalized_cv_skills, normalized_jd_required, ...)
+        +evaluate(parsed_resume, career_level, parsed_jd, normalized_cv_skills, ...)
+        -_evaluate_keyword_match(parsed_resume, parsed_jd, normalized_cv_skills, normalized_jd_required, ...)
+        -_evaluate_semantic_similarity(parsed_resume, parsed_jd)
+        -_evaluate_experience_match(parsed_resume, parsed_jd, career_level)
+        -_evaluate_education(parsed_resume, parsed_jd)
+    }
+    class QuickScanStrategy {
+        +evaluate(parsed_resume, career_level, parsed_jd, normalized_cv_skills, ...)
+        -_evaluate_structure(parsed_resume)
+        -_evaluate_completeness(parsed_resume)
+        -_evaluate_readability(parsed_resume)
+        -_evaluate_skills(parsed_resume, career_level, normalized_cv_skills)
+        -_evaluate_experience(parsed_resume, career_level)
+        -_evaluate_content_quality(parsed_resume)
+    }
+    class ScoringOutput <<schema>> {
+        +overall_score: float
+        +criterion_scores: dict[str, float]
+        +applied_weights: dict[str, float]
+        +keyword_match_score: float | None
+        +semantic_similarity_score: float | None
+        +experience_match_score: float | None
+        +matched_skills: list[str]
+        +missing_skills: list[str]
+        +strengths: list[str]
+        +issues: list[str]
+        +explanation: str
+        +profile_id: str | None
+        +profile_version: str | None
+        +criterion_details: dict[str, CriterionEvaluation]
+    }
+    abstract class ScoringStrategy <<ABC>> {
+        +evaluate(parsed_resume, career_level, parsed_jd, normalized_cv_skills, ...)
+    }
+    abstract class SemanticMatcher <<ABC>> {
+        +compute_similarity(text_a, text_b)
+    }
+    class TfidfSemanticMatcher {
+        -__init__(ngram_range, stop_words)
+        +compute_similarity(text_a, text_b)
+    }
+}
+
+package "app.modules.users" {
+    class UserService {
+        +get_me(user)
+        +update_me(db, user, payload)
+        +delete_me(db, user, storage)
+    }
+    class UserUpdateRequest <<schema>> {
+        +full_name: str | None
+        +target_career_level: CareerLevel | None
+        -_validate_full_name(value)
+    }
+}
+
+AIProvider <|-- GeminiProvider
+AIProvider <|-- RuleBasedRecommendationProvider
+AnalysisSummaryResponse <|-- AnalysisDetailResponse
+AppError <|-- AuthenticationError
+AppError <|-- AuthorizationError
+AppError <|-- ConflictError
+AppError <|-- FileParsingError
+AppError <|-- InvalidStateTransitionError
+AppError <|-- NotFoundError
+AppError <|-- ValidationError
+Base <|-- AnalysisResult
+Base <|-- AnalysisSession
+Base <|-- DataSource
+Base <|-- JobDescription
+Base <|-- Occupation
+Base <|-- OccupationSkill
+Base <|-- Recommendation
+Base <|-- Resume
+Base <|-- ResumeVersion
+Base <|-- ScoringProfile
+Base <|-- ScoringWeight
+Base <|-- Skill
+Base <|-- User
+FileStorageProvider <|-- LocalFileStorage
+FileStorageProvider <|-- SupabaseStorageProvider
+OpenDataProvider <|-- ESCOProvider
+OpenDataProvider <|-- OfflineOpenDataProvider
+ScoringStrategy <|-- DeepScanStrategy
+ScoringStrategy <|-- QuickScanStrategy
+SemanticMatcher <|-- TfidfSemanticMatcher
+
+@enduml

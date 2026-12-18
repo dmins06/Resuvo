@@ -146,7 +146,7 @@ def _deserialize_criterion_scores(
         weight_map = {w.criterion_key: w for w in (profile.weights if profile else [])}
         items = []
         for key, val in raw.items():
-            if not isinstance(val, (int, float)):
+            if not isinstance(val, int | float):
                 continue
             w_row = weight_map.get(key)
             weight = float(w_row.weight) if w_row else 0.0

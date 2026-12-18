@@ -1,0 +1,67 @@
+@startuml
+!theme plain
+autonumber
+skinparam shadowing false
+
+title Resuvo (P04) — Quick Scan & Deep Scan Sequence Diagram
+
+actor Candidate
+participant "Frontend SPA" as UI
+participant "AnalysisRouter\n(/api/v1/analysis)" as Router
+participant "AnalysisService" as Svc
+participant "AnalysisStateMachine" as SM
+participant "SkillNormalizationService\n(ESCO / Offline)" as Norm
+participant "AdaptiveScoringEngine" as Engine
+participant "RecommendationService\n(Gemini / RuleBased)" as Rec
+database "SQLAlchemy\n(PostgreSQL / SQLite)" as DB
+
+alt Quick Scan (No Job Description Required)
+    Candidate -> UI : Select Resume Version & CareerLevel
+    UI -> Router : POST /api/v1/analysis/quick-scan\n(Bearer JWT, QuickScanRequest)
+    Router -> Svc : run_quick_scan(db, current_user, payload)
+    Svc -> DB : resolve ResumeVersion & active QUICK_SCAN ScoringProfile
+    DB --> Svc : ResumeVersion, ScoringProfile (7 weights)
+else Deep Scan (Job Description Required)
+    Candidate -> UI : Select Resume Version, JD (or inline jd_text), CareerLevel
+    UI -> Router : POST /api/v1/analysis/deep-scan\n(Bearer JWT, DeepScanRequest)
+    Router -> Svc : run_deep_scan(db, current_user, payload)
+    Svc -> DB : resolve ResumeVersion, JobDescription (or JobService.create_job),\nactive DEEP_SCAN ScoringProfile
+    DB --> Svc : ResumeVersion, JobDescription, ScoringProfile (5 weights)
+end
+
+Svc -> DB : insert AnalysisSession (status=PENDING)
+Svc -> SM : transition(session, PROCESSING)
+SM -> DB : commit status=PROCESSING, started_at=now()
+
+Svc -> Norm : normalize_skills(parsed_resume.skills [+ JD skills])
+alt ESCO Enabled & Reachable
+    Norm --> Svc : canonical ESCO NormalizedSkill list + provenance
+else Offline Mode / Cache Hit / ESCO Fallback
+    Norm --> Svc : cached or offline taxonomy skills + provenance
+end
+
+alt Quick Scan
+    Svc -> Engine : score_quick_scan(parsed_resume, career_level, weights, norm_cv_skills)
+    Engine --> Svc : ScoringOutput (7 criteria)
+else Deep Scan
+    Svc -> Engine : score_deep_scan(parsed_resume, parsed_jd, career_level, weights, norm_skills)
+    Engine --> Svc : ScoringOutput (5 criteria + TF-IDF + skill gaps)
+end
+
+Svc -> Rec : generate(scoring_output, parsed_resume, parsed_jd_or_None, career_level, scan_type)
+Rec -> Rec : redact_pii() + wrap untrusted excerpts
+alt Gemini API Configured & Valid JSON
+    Rec --> Svc : list[RecommendationItem], ai_source="gemini"
+else Gemini Disabled / Timeout / Error
+    Rec --> Svc : RuleBasedRecommendationProvider items, ai_source="rule_based"
+end
+
+Svc -> DB : insert AnalysisResult & Recommendation rows
+Svc -> SM : transition(session, COMPLETED)
+SM -> DB : commit status=COMPLETED, completed_at=now()
+
+Svc --> Router : AnalysisDetailResponse
+Router --> UI : 201 Created (Score, Breakdown, Skill Gaps, Recommendations)
+UI --> Candidate : Render Score Gauge & Actionable Feedback
+
+@enduml

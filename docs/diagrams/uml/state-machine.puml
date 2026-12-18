@@ -1,0 +1,39 @@
+@startuml
+!theme plain
+skinparam shadowing false
+
+title Resuvo (P04) — AnalysisSession State Machine (AnalysisStateMachine)
+
+[*] --> PENDING : Session created\n(POST /api/v1/analysis/quick-scan\nor /api/v1/analysis/deep-scan)
+
+state PENDING {
+}
+state PROCESSING {
+}
+state COMPLETED {
+}
+state FAILED {
+}
+
+PENDING --> PROCESSING : transition(PROCESSING)\nsets started_at = now()
+PENDING --> FAILED : transition(FAILED)\npre-execution error
+
+PROCESSING --> COMPLETED : transition(COMPLETED)\nAnalysisResult & Recommendations saved,\nsets completed_at = now()
+PROCESSING --> FAILED : transition(FAILED)\nrollback & sanitized error_message
+
+FAILED --> PENDING : reset_for_retry(max_retries=2)\n[retry_count < max_retries]\nretry_count += 1, clears timestamps
+
+COMPLETED --> [*]
+FAILED --> [*] : [retry_count >= max_retries]
+
+note right of PENDING
+  Valid transitions defined in
+  AnalysisStateMachine.VALID_TRANSITIONS.
+end note
+
+note right of FAILED
+  Illegal transitions raise
+  InvalidStateTransitionError (HTTP 409).
+end note
+
+@enduml
