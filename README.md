@@ -24,7 +24,6 @@ The system transforms PDF/DOCX resumes and job descriptions (JDs) into structure
 
 | Project information | Description |
 | :--- | :--- |
-| Project ID | P04 |
 | Vietnamese title | Hệ thống đánh giá và tối ưu CV bằng AI theo tiêu chí ATS |
 | Institution | University of Transport Ho Chi Minh City (UTH) |
 | Academic team | 6 members |
